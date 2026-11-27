@@ -9,7 +9,7 @@
         <xpath expr="//t[@t-if='this.displayCompanyDependentIcon']" position="replace">
             <t t-if="this.displayCompanyDependentButton">
                 <CompanyDependentButton
-                    fieldName="this.cdFieldName"
+                    fields="this.cdManageableFields"
                     fieldString="this.cdFieldString"
                     required="this.cdFieldRequired"
                     record="this.props.record"
