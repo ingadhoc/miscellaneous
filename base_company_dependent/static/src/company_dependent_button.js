@@ -32,6 +32,9 @@ export class CompanyDependentButton extends Component {
         isSpecific: types.or([types.literal(null), types.boolean()]).optional(),
         onSaved: types.function().optional(),
         mode: types.or([types.literal(null), types.string()]).optional(),
+        // Settings only: the fields of the <setting> block that vary per
+        // company, already resolved, in view order.
+        fields: types.array(types.object()).optional(),
     });
 
     setup() {
@@ -51,12 +54,17 @@ export class CompanyDependentButton extends Component {
             : _t("Default value (fallback). Click to manage.");
     }
 
+    _notifyNotManageable() {
+        this.notification.add(
+            _t("These values are company-specific. Switch company to see or edit values for other companies."),
+            { type: "info" },
+        );
+    }
+
     async onClick() {
-        if (!this.props.fieldName) {
-            this.notification.add(
-                _t("These values are company-specific. Switch company to see or edit values for other companies."),
-                { type: "info" },
-            );
+        const fields = this.props.fields;
+        if (!this.props.fieldName && !(fields && fields.length)) {
+            this._notifyNotManageable();
             return;
         }
         // Cerrar cualquier AutoComplete/dropdown abierto en el formulario antes
@@ -73,6 +81,7 @@ export class CompanyDependentButton extends Component {
         this.addDialog(CompanyDependentDialog, {
             fieldName: this.props.fieldName,
             fieldString: this.props.fieldString,
+            fields,
             required: this.props.required,
             resId,
             resModel,

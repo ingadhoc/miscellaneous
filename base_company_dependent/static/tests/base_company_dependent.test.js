@@ -83,21 +83,36 @@ function mockMeta(isSpecific = false) {
 }
 
 function mockValues(fieldType = "char", extra = {}) {
-    onRpc("base.company.dependent", "get_company_dependent_values", ({ args }) => {
+    onRpc("base.company.dependent", "get_company_dependent_values_multi", ({ args }) => {
         expect.step(`values ${args[2]}`);
+        const fieldName = args[2][0];
+        const cell = {
+            is_specific: false,
+            value_id: "fallback",
+            display_value: "fallback",
+            fallback_value_id: "fallback",
+            fallback_display_value: "fallback",
+        };
         return {
-            values: [
+            fields: [
+                {
+                    field_name: fieldName,
+                    field_string: fieldName,
+                    field_type: fieldType,
+                    comodel_name: null,
+                    selection_options: [],
+                    can_reset: true,
+                    ...extra,
+                },
+            ],
+            rows: [
                 {
                     company_id: 1,
                     company_name: "Parent Co",
                     parent_id: null,
                     level: 1,
                     has_children: true,
-                    is_specific: false,
-                    value_id: "fallback",
-                    display_value: "fallback",
-                    fallback_value_id: "fallback",
-                    fallback_display_value: "fallback",
+                    values: { [fieldName]: { company_id: 1, ...cell } },
                 },
                 {
                     company_id: 2,
@@ -105,17 +120,9 @@ function mockValues(fieldType = "char", extra = {}) {
                     parent_id: 1,
                     level: 2,
                     has_children: false,
-                    is_specific: false,
-                    value_id: "fallback",
-                    display_value: "fallback",
-                    fallback_value_id: "fallback",
-                    fallback_display_value: "fallback",
+                    values: { [fieldName]: { company_id: 2, ...cell } },
                 },
             ],
-            field_type: fieldType,
-            comodel_name: null,
-            selection_options: [],
-            ...extra,
         };
     });
 }
@@ -207,9 +214,9 @@ test.tags("desktop");
 test("dialog saves the edited company value", async () => {
     mockMeta(false);
     mockValues("char");
-    onRpc("base.company.dependent", "set_company_dependent_values", ({ args }) => {
-        expect.step(`set ${JSON.stringify(args[3])}`);
-        return { saved: [2], skipped: [] };
+    onRpc("base.company.dependent", "set_company_dependent_values_multi", ({ args }) => {
+        expect.step(`set ${JSON.stringify(args[2])}`);
+        return { cd_char: { saved: [2], skipped: [] } };
     });
     await mountView({
         resModel: "partner",
@@ -231,7 +238,7 @@ test("dialog saves the edited company value", async () => {
     expect.verifySteps([
         "meta partner 1",
         "values cd_char",
-        'set {"2":"child value"}',
+        'set {"cd_char":{"2":"child value"}}',
         // the button reloads the record and the field reloads its meta
         "meta partner 1",
     ]);
@@ -241,9 +248,9 @@ test.tags("desktop");
 test("dialog copies a parent value to its children and resets a row", async () => {
     mockMeta(false);
     mockValues("char");
-    onRpc("base.company.dependent", "set_company_dependent_values", ({ args }) => {
-        expect.step(`set ${JSON.stringify(args[3])}`);
-        return { saved: [1, 2], skipped: [] };
+    onRpc("base.company.dependent", "set_company_dependent_values_multi", ({ args }) => {
+        expect.step(`set ${JSON.stringify(args[2])}`);
+        return { cd_char: { saved: [1, 2], skipped: [] } };
     });
     await mountView({
         resModel: "partner",
@@ -263,7 +270,7 @@ test("dialog copies a parent value to its children and resets a row", async () =
     expect.verifySteps([
         "meta partner 1",
         "values cd_char",
-        'set {"1":"parent value","2":"RESET"}',
+        'set {"cd_char":{"1":"parent value","2":"RESET"}}',
         "meta partner 1",
     ]);
 });
@@ -272,9 +279,11 @@ test.tags("desktop");
 test("dialog keeps open and warns when some companies are skipped", async () => {
     mockMeta(false);
     mockValues("char");
-    onRpc("base.company.dependent", "set_company_dependent_values", () => ({
-        saved: [1],
-        skipped: [{ id: 2, name: "Child Co", reason: "cross company" }],
+    onRpc("base.company.dependent", "set_company_dependent_values_multi", () => ({
+        cd_char: {
+            saved: [1],
+            skipped: [{ id: 2, name: "Child Co", reason: "cross company" }],
+        },
     }));
     await mountView({
         resModel: "partner",
@@ -323,9 +332,9 @@ test("subclass that copied components before the patch still renders", async () 
 test.tags("desktop");
 test("company_dependent_mode option opts a regular field into the orm dialog", async () => {
     mockMeta(false);
-    onRpc("base.company.dependent", "get_company_dependent_values", ({ args, kwargs }) => {
+    onRpc("base.company.dependent", "get_company_dependent_values_multi", ({ args, kwargs }) => {
         expect.step(`values ${args[2]} ${kwargs.mode}`);
-        return { values: [], field_type: "char", comodel_name: null, selection_options: [] };
+        return { fields: [], rows: [] };
     });
     await mountView({
         resModel: "partner",
