@@ -40,6 +40,13 @@ class TestBaseCompanyDependent(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+<<<<<<< 5285d46b6952aa2d9680515ee2a76702a00d0c36
+||||||| e1d2464c323c77fb25dcea81f414992324f1d468
+        cls._register_test_model()
+=======
+        cls._register_test_model()
+        cls._register_settings_test_model()
+>>>>>>> 1965a204c0bf71395ac3c429a1029bfa3ac80e47
         cls.helper = cls.env["base.company.dependent"]
 
         # Dos compañías para probar valores multi-compañía
@@ -413,3 +420,344 @@ class TestBaseCompanyDependent(TransactionCase):
     def test_access_check_on_meta(self):
         """get_company_dependent_meta verifica acceso de lectura al modelo."""
         self.helper.get_company_dependent_meta("res.partner", self.partner.id)
+<<<<<<< 5285d46b6952aa2d9680515ee2a76702a00d0c36
+||||||| e1d2464c323c77fb25dcea81f414992324f1d468
+
+    # ------------------------------------------------------------------
+    # ORM mode: fields related to company_id.* (as on res.config.settings)
+    # ------------------------------------------------------------------
+
+    def test_resolve_orm_target_company_related(self):
+        """_resolve_orm_target maps `related='company_id.foo'` to res.company.foo
+        for the current company — the path the widget uses on Setting views."""
+        tester = self.env[self.MODEL].create({"company_id": self.company_1.id})
+        target = self.helper._resolve_orm_target(self.MODEL, tester.id, "company_color")
+        self.assertEqual(target, ("res.company", "primary_color", self.env.company.id))
+
+    def test_set_values_orm_res_company_branch(self):
+        """ORM-mode setter on a res.company target writes each company's own
+        record directly (each company is its own record)."""
+        result = self.helper._set_values_orm(
+            "res.company",
+            self.company_1.id,
+            "primary_color",
+            {str(self.company_1.id): "#111111", str(self.company_2.id): "#222222"},
+        )
+        self.assertEqual(self.company_1.primary_color, "#111111")
+        self.assertEqual(self.company_2.primary_color, "#222222")
+        self.assertCountEqual(result["saved"], [self.company_1.id, self.company_2.id])
+
+    def test_set_values_orm_reset_not_supported(self):
+        """A plain column has no default to go back to: RESET is skipped and
+        the value is kept."""
+        self.company_1.primary_color = "#111111"
+        result = self.helper._set_values_orm(
+            "res.company", self.company_1.id, "primary_color", {str(self.company_1.id): "RESET"}
+        )
+        self.assertFalse(result["saved"])
+        self.assertEqual([s["id"] for s in result["skipped"]], [self.company_1.id])
+        self.assertEqual(self.company_1.primary_color, "#111111")
+
+    def test_get_values_orm_plain_column_cannot_reset(self):
+        result = self.helper.get_company_dependent_values("res.company", self.company_1.id, "primary_color", mode="orm")
+        self.assertFalse(result["can_reset"])
+
+    def test_orm_refuses_transient_target(self):
+        """A field that resolves to a transient record (e.g. a settings field
+        that is not `company_id.x`) must fail instead of reporting a save that
+        never persists."""
+        wizard = self.env["base.language.install"].create({})
+        with self.assertRaises(UserError):
+            self.helper.get_company_dependent_values("base.language.install", wizard.id, "overwrite", mode="orm")
+        with self.assertRaises(UserError):
+            self.helper.set_company_dependent_values(
+                "base.language.install", wizard.id, "overwrite", {str(self.company_1.id): True}, mode="orm"
+            )
+
+    def test_orm_refuses_missing_target(self):
+        with self.assertRaises(MissingError):
+            self.helper.set_company_dependent_values(
+                "res.company", 999999999, "primary_color", {str(self.company_1.id): "#111111"}, mode="orm"
+            )
+
+    def test_check_orm_is_specific_non_cd_returns_false(self):
+        """_check_orm_is_specific returns False for fields whose underlying
+        target is a regular res.company column (not CD): there is no
+        Specific/Default distinction to report."""
+        tester = self.env[self.MODEL].create({"company_id": self.company_1.id})
+        field = tester._fields["company_color"]
+        self.assertFalse(self.helper._check_orm_is_specific(tester, field, self.env.company))
+
+    # ------------------------------------------------------------------
+    # Public RPC path: set_company_dependent_values(..., mode="orm")
+    # Covers access control and accessible-companies filtering, since the
+    # RPC entrypoint is the one a malicious client would invoke directly.
+    # ------------------------------------------------------------------
+
+    def test_public_orm_filters_inaccessible_companies(self):
+        """A company_id outside env.companies must be skipped (not written)
+        even if it appears in the values_dict — protects against crafted
+        RPC payloads listing arbitrary company IDs."""
+        forbidden = self.env["res.company"].create({"name": "CD Test Forbidden", "primary_color": "#000000"})
+        helper = self.helper.with_context(allowed_company_ids=[self.company_1.id, self.company_2.id])
+        result = helper.set_company_dependent_values(
+            "res.company",
+            self.company_1.id,
+            "primary_color",
+            {str(self.company_1.id): "#111111", str(forbidden.id): "#ffffff"},
+            mode="orm",
+        )
+        self.assertIn(self.company_1.id, result["saved"])
+        self.assertNotIn(forbidden.id, result["saved"])
+        self.assertIn(forbidden.id, [s["id"] for s in result["skipped"]])
+        self.assertEqual(forbidden.primary_color, "#000000")
+
+    def test_public_orm_enforces_write_access(self):
+        """The public RPC entrypoint must enforce write access on res_model
+        before reaching the ORM branch — same guarantee as the JSON path."""
+        portal_user = self.env["res.users"].create(
+            {
+                "name": "CD Portal User",
+                "login": "cd_portal_user",
+                "group_ids": [(6, 0, [self.env.ref("base.group_portal").id])],
+            }
+        )
+        with self.assertRaises(AccessError):
+            self.helper.with_user(portal_user).set_company_dependent_values(
+                "res.company",
+                self.company_1.id,
+                "primary_color",
+                {str(self.company_1.id): "#111111"},
+                mode="orm",
+            )
+=======
+
+    # ------------------------------------------------------------------
+    # ORM mode: fields related to company_id.* (as on res.config.settings)
+    # ------------------------------------------------------------------
+
+    def test_resolve_orm_target_company_related(self):
+        """_resolve_orm_target maps `related='company_id.foo'` to res.company.foo
+        for the current company — the path the widget uses on Setting views."""
+        tester = self.env[self.MODEL].create({"company_id": self.company_1.id})
+        target = self.helper._resolve_orm_target(self.MODEL, tester.id, "company_color")
+        self.assertEqual(target, ("res.company", "primary_color", self.env.company.id))
+
+    def test_set_values_orm_res_company_branch(self):
+        """ORM-mode setter on a res.company target writes each company's own
+        record directly (each company is its own record)."""
+        result = self.helper._set_values_orm(
+            "res.company",
+            self.company_1.id,
+            "primary_color",
+            {str(self.company_1.id): "#111111", str(self.company_2.id): "#222222"},
+        )
+        self.assertEqual(self.company_1.primary_color, "#111111")
+        self.assertEqual(self.company_2.primary_color, "#222222")
+        self.assertCountEqual(result["saved"], [self.company_1.id, self.company_2.id])
+
+    def test_set_values_orm_reset_not_supported(self):
+        """A plain column has no default to go back to: RESET is skipped and
+        the value is kept."""
+        self.company_1.primary_color = "#111111"
+        result = self.helper._set_values_orm(
+            "res.company", self.company_1.id, "primary_color", {str(self.company_1.id): "RESET"}
+        )
+        self.assertFalse(result["saved"])
+        self.assertEqual([s["id"] for s in result["skipped"]], [self.company_1.id])
+        self.assertEqual(self.company_1.primary_color, "#111111")
+
+    def test_get_values_orm_plain_column_cannot_reset(self):
+        result = self.helper.get_company_dependent_values("res.company", self.company_1.id, "primary_color", mode="orm")
+        self.assertFalse(result["can_reset"])
+
+    def test_orm_refuses_transient_target(self):
+        """A field that resolves to a transient record (e.g. a settings field
+        that is not `company_id.x`) must fail instead of reporting a save that
+        never persists."""
+        wizard = self.env["base.language.install"].create({})
+        with self.assertRaises(UserError):
+            self.helper.get_company_dependent_values("base.language.install", wizard.id, "overwrite", mode="orm")
+        with self.assertRaises(UserError):
+            self.helper.set_company_dependent_values(
+                "base.language.install", wizard.id, "overwrite", {str(self.company_1.id): True}, mode="orm"
+            )
+
+    def test_orm_refuses_missing_target(self):
+        with self.assertRaises(MissingError):
+            self.helper.set_company_dependent_values(
+                "res.company", 999999999, "primary_color", {str(self.company_1.id): "#111111"}, mode="orm"
+            )
+
+    def test_check_orm_is_specific_non_cd_returns_false(self):
+        """_check_orm_is_specific returns False for fields whose underlying
+        target is a regular res.company column (not CD): there is no
+        Specific/Default distinction to report."""
+        tester = self.env[self.MODEL].create({"company_id": self.company_1.id})
+        field = tester._fields["company_color"]
+        self.assertFalse(self.helper._check_orm_is_specific(tester, field, self.env.company))
+
+    # ------------------------------------------------------------------
+    # Public RPC path: set_company_dependent_values(..., mode="orm")
+    # Covers access control and accessible-companies filtering, since the
+    # RPC entrypoint is the one a malicious client would invoke directly.
+    # ------------------------------------------------------------------
+
+    def test_public_orm_filters_inaccessible_companies(self):
+        """A company_id outside env.companies must be skipped (not written)
+        even if it appears in the values_dict — protects against crafted
+        RPC payloads listing arbitrary company IDs."""
+        forbidden = self.env["res.company"].create({"name": "CD Test Forbidden", "primary_color": "#000000"})
+        helper = self.helper.with_context(allowed_company_ids=[self.company_1.id, self.company_2.id])
+        result = helper.set_company_dependent_values(
+            "res.company",
+            self.company_1.id,
+            "primary_color",
+            {str(self.company_1.id): "#111111", str(forbidden.id): "#ffffff"},
+            mode="orm",
+        )
+        self.assertIn(self.company_1.id, result["saved"])
+        self.assertNotIn(forbidden.id, result["saved"])
+        self.assertIn(forbidden.id, [s["id"] for s in result["skipped"]])
+        self.assertEqual(forbidden.primary_color, "#000000")
+
+    def test_public_orm_enforces_write_access(self):
+        """The public RPC entrypoint must enforce write access on res_model
+        before reaching the ORM branch — same guarantee as the JSON path."""
+        portal_user = self.env["res.users"].create(
+            {
+                "name": "CD Portal User",
+                "login": "cd_portal_user",
+                "group_ids": [(6, 0, [self.env.ref("base.group_portal").id])],
+            }
+        )
+        with self.assertRaises(AccessError):
+            self.helper.with_user(portal_user).set_company_dependent_values(
+                "res.company",
+                self.company_1.id,
+                "primary_color",
+                {str(self.company_1.id): "#111111"},
+                mode="orm",
+            )
+
+    # ------------------------------------------------------------------
+    # resolve_manageable_fields / *_multi
+    # ------------------------------------------------------------------
+
+    SETTINGS_BLOCK = ["group_flag", "company_color", "company_email"]
+
+    def _settings_record(self):
+        return self.env[self.SETTINGS_MODEL].create({})
+
+    def test_resolve_skips_unmanageable_first_field(self):
+        """A <setting> block labels several fields and the per-company value is
+        not always the first one. The resolver drops the flag and keeps the
+        rest (the `Quotation Templates` case: the group flag, then `Default
+        Template`)."""
+        resolved = self.helper.resolve_manageable_fields(
+            self.SETTINGS_MODEL, self._settings_record().id, ["group_flag", "company_color"]
+        )
+        self.assertEqual([f["field_name"] for f in resolved], ["company_color"])
+        self.assertEqual(resolved[0]["field_string"], "Company Color")
+
+    def test_resolve_keeps_every_manageable_field_in_view_order(self):
+        """A block can hold more than one per-company field — the inter-company
+        one holds four once its module is installed. All of them come back, in
+        the order the view drew them, so the dialog can show a column each."""
+        resolved = self.helper.resolve_manageable_fields(
+            self.SETTINGS_MODEL, self._settings_record().id, self.SETTINGS_BLOCK
+        )
+        self.assertEqual([f["field_name"] for f in resolved], ["company_color", "company_email"])
+
+    def test_resolve_none_usable(self):
+        """With no usable candidate the resolver returns an empty list, and the
+        settings block shows no icon at all instead of one that leads nowhere."""
+        self.assertEqual(
+            self.helper.resolve_manageable_fields(self.SETTINGS_MODEL, self._settings_record().id, ["group_flag"]),
+            [],
+        )
+
+    def test_resolve_ignores_unknown_fields(self):
+        """Candidates come from the rendered DOM, so a name that is not a field
+        of the model must be skipped rather than raise."""
+        resolved = self.helper.resolve_manageable_fields(
+            self.SETTINGS_MODEL, self._settings_record().id, ["not_a_field", "company_color"]
+        )
+        self.assertEqual([f["field_name"] for f in resolved], ["company_color"])
+
+    def test_resolve_empty_candidates(self):
+        self.assertEqual(self.helper.resolve_manageable_fields(self.SETTINGS_MODEL, self._settings_record().id, []), [])
+
+    def test_resolve_enforces_read_access(self):
+        """The public entrypoint checks read on res_model before looking at any
+        field, like the getters do. `ir.config_parameter` is used because the
+        tester model is registered with a group-less ACL that everyone reads."""
+        portal_user = self.env["res.users"].create(
+            {
+                "name": "CD Portal Resolver",
+                "login": "cd_portal_resolver",
+                "group_ids": [(6, 0, [self.env.ref("base.group_portal").id])],
+            }
+        )
+        with self.assertRaises(AccessError):
+            self.helper.with_user(portal_user).resolve_manageable_fields("ir.config_parameter", 1, ["value"])
+
+    def test_values_multi_pairs_every_field_by_company(self):
+        """The dialog draws one row per company and one column per field, so it
+        gets the values already paired instead of joining them itself."""
+        settings = self._settings_record()
+        result = self.helper.get_company_dependent_values_multi(
+            self.SETTINGS_MODEL, settings.id, ["company_color", "company_email"], mode="orm"
+        )
+        self.assertEqual([f["field_name"] for f in result["fields"]], ["company_color", "company_email"])
+        self.assertEqual([f["field_type"] for f in result["fields"]], ["char", "char"])
+        self.assertEqual(len(result["rows"]), len(self.env.companies))
+        for row in result["rows"]:
+            self.assertEqual(sorted(row["values"]), ["company_color", "company_email"])
+            self.assertIn("is_specific", row["values"]["company_color"])
+
+    def test_values_multi_matches_the_single_field_getter(self):
+        """Reading a field through the multi getter must say exactly what the
+        single one says: the dialog uses only the first and they cannot drift."""
+        settings = self._settings_record()
+        single = self.helper.get_company_dependent_values(self.SETTINGS_MODEL, settings.id, "company_color", mode="orm")
+        multi = self.helper.get_company_dependent_values_multi(
+            self.SETTINGS_MODEL, settings.id, ["company_color"], mode="orm"
+        )
+        self.assertEqual(multi["fields"][0]["field_type"], single["field_type"])
+        self.assertEqual(multi["fields"][0]["can_reset"], single["can_reset"])
+        self.assertEqual(
+            [r["values"]["company_color"]["display_value"] for r in multi["rows"]],
+            [v["display_value"] for v in single["values"]],
+        )
+
+    def test_set_values_multi_writes_every_field(self):
+        """One Save in the dialog writes every column it changed."""
+        settings = self._settings_record()
+        result = self.helper.set_company_dependent_values_multi(
+            self.SETTINGS_MODEL,
+            settings.id,
+            {
+                "company_color": {str(self.company_1.id): "#111111"},
+                "company_email": {str(self.company_2.id): "two@example.com"},
+            },
+            mode="orm",
+        )
+        self.assertEqual(result["company_color"]["saved"], [self.company_1.id])
+        self.assertEqual(result["company_email"]["saved"], [self.company_2.id])
+        self.assertEqual(self.company_1.primary_color, "#111111")
+        self.assertEqual(self.company_2.email, "two@example.com")
+
+    def test_set_values_multi_empty_payload(self):
+        self.assertEqual(
+            self.helper.set_company_dependent_values_multi(self.SETTINGS_MODEL, self._settings_record().id, {}), {}
+        )
+
+    def test_unmanageable_field_still_raises_on_open(self):
+        """The guard that produces the `switch company` error stays in place
+        for the fields that genuinely cannot be managed per company."""
+        with self.assertRaises(UserError):
+            self.helper.get_company_dependent_values(
+                self.SETTINGS_MODEL, self._settings_record().id, "group_flag", mode="orm"
+            )
+>>>>>>> 1965a204c0bf71395ac3c429a1029bfa3ac80e47

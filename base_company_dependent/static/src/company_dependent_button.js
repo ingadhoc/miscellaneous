@@ -21,6 +21,7 @@ import { CompanyDependentDialog } from "./company_dependent_dialog";
  */
 export class CompanyDependentButton extends Component {
     static template = "base_company_dependent.CompanyDependentButton";
+<<<<<<< 5285d46b6952aa2d9680515ee2a76702a00d0c36
     props = useProps({
         fieldName: types.string(),
         fieldString: types.string(),
@@ -29,6 +30,32 @@ export class CompanyDependentButton extends Component {
         isSpecific: types.or([types.literal(null), types.boolean()]),
         onSaved: types.function().optional(),
     });
+||||||| e1d2464c323c77fb25dcea81f414992324f1d468
+    static props = {
+        fieldName: { type: String, optional: true },
+        fieldString: { type: String },
+        required: { type: Boolean },
+        record: { type: Object },
+        // Left undefined where no specific/default state applies (settings).
+        isSpecific: { validate: (v) => v === null || typeof v === "boolean", optional: true },
+        onSaved: { type: Function, optional: true },
+        mode: { validate: (v) => v == null || typeof v === "string", optional: true },
+    };
+=======
+    static props = {
+        fieldName: { type: String, optional: true },
+        fieldString: { type: String },
+        required: { type: Boolean },
+        record: { type: Object },
+        // Left undefined where no specific/default state applies (settings).
+        isSpecific: { validate: (v) => v === null || typeof v === "boolean", optional: true },
+        onSaved: { type: Function, optional: true },
+        mode: { validate: (v) => v == null || typeof v === "string", optional: true },
+        // Settings only: the fields of the <setting> block that vary per
+        // company, already resolved, in view order.
+        fields: { type: Array, element: Object, optional: true },
+    };
+>>>>>>> 1965a204c0bf71395ac3c429a1029bfa3ac80e47
 
     setup() {
         this.addDialog = useOwnedDialogs();
@@ -43,7 +70,30 @@ export class CompanyDependentButton extends Component {
             : _t("Default value (fallback). Click to manage.");
     }
 
+    _notifyNotManageable() {
+        this.notification.add(
+            _t("These values are company-specific. Switch company to see or edit values for other companies."),
+            { type: "info" },
+        );
+    }
+
     async onClick() {
+<<<<<<< 5285d46b6952aa2d9680515ee2a76702a00d0c36
+||||||| e1d2464c323c77fb25dcea81f414992324f1d468
+        if (!this.props.fieldName) {
+            this.notification.add(
+                _t("These values are company-specific. Switch company to see or edit values for other companies."),
+                { type: "info" },
+            );
+            return;
+        }
+=======
+        const fields = this.props.fields;
+        if (!this.props.fieldName && !(fields && fields.length)) {
+            this._notifyNotManageable();
+            return;
+        }
+>>>>>>> 1965a204c0bf71395ac3c429a1029bfa3ac80e47
         // Cerrar cualquier AutoComplete/dropdown abierto en el formulario antes
         // de guardar, para evitar que el dropdown del campo aparezca detrás del diálogo.
         if (document.activeElement && document.activeElement !== document.body) {
@@ -58,6 +108,7 @@ export class CompanyDependentButton extends Component {
         this.addDialog(CompanyDependentDialog, {
             fieldName: this.props.fieldName,
             fieldString: this.props.fieldString,
+            fields,
             required: this.props.required,
             resId,
             resModel,
