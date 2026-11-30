@@ -13,3 +13,4 @@ from . import mail_activity_type_search_mixin
 from . import mail_activity
 from . import mail_activity_type
 from . import mail_activity_schedule
+from . import res_users
