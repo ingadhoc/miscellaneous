@@ -1097,3 +1097,29 @@ class TestBgJob(TransactionCase):
         self.assertEqual(job.retry_count, 0)
         self.assertEqual(partner.function, "written by the job")
         self.assertIn("notification failed", logs.output[0])
+
+    def test_failed_job_keeps_the_type_of_an_exception_without_message(self):
+        """An exception whose str() is empty (MemoryError) must not leave a blank error behind."""
+        job = self._create_job(name="Out Of Memory", state="running", max_retries=1)
+        with patch("odoo.addons.base_bg.models.bg_job._logger.error") as log_error:
+            requeued = job._handle_job_error(MemoryError())
+
+        self.assertFalse(requeued)
+        job.invalidate_recordset()
+        self.assertEqual(job.state, "failed")
+        self.assertEqual(job.error_message, "MemoryError")
+        self.assertIsInstance(log_error.call_args.kwargs["exc_info"], MemoryError)
+
+    def test_failed_job_error_message_keeps_non_empty_messages(self):
+        """A non-empty message and a plain string are stored as they come."""
+        self.assertEqual(self.BgJob._get_error_message(KeyError("date")), "'date'")
+        self.assertEqual(self.BgJob._get_error_message(UserError("Select a company")), "Select a company")
+        self.assertEqual(self.BgJob._get_error_message("Job timed out"), "Job timed out")
+
+    def test_retry_of_business_error_logs_no_traceback(self):
+        """A UserError is expected: its retry is logged without a traceback."""
+        job = self._create_job(name="Business Error", state="running", max_retries=2)
+        with patch("odoo.addons.base_bg.models.bg_job._logger.warning") as log_warning:
+            job._handle_job_error(UserError("Select a company"))
+
+        self.assertIsNone(log_warning.call_args.kwargs["exc_info"])
