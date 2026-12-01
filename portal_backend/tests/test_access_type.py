@@ -96,6 +96,17 @@ class TestAccessType(TransactionCase):
         self.assertEqual(path_a.share, path_b.share)
         self.assertEqual(set(path_a.all_group_ids.ids), set(path_b.all_group_ids.ids))
 
+    def test_import_only_advanced_access(self):
+        """Importing only an Advanced Portal access (it implies Portal Backend) must be recognized."""
+        advanced = self.env["res.users"]._portal_advanced_groups()
+        if not advanced:
+            self.skipTest("No Advanced Portal groups installed (portal_holidays/timesheet absent)")
+        user = self._create("at_imp_adv", group_ids=[Command.set(advanced[0].ids)])
+        self.assertEqual(user.access_type, "portal_backend")
+        self.assertTrue(user.share)
+        self.assertIn(advanced[0], user.group_ids)
+        self.assertNotIn(self.group_user, user.all_group_ids)
+
     def test_create_multi_mixed_batch(self):
         users = self.Users.create(
             [
