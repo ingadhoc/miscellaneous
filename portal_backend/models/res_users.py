@@ -136,7 +136,10 @@ class ResUsers(models.Model):
             # but the backend/portal group arrives through group_ids. Derive the type so the same
             # normalization runs and the stored field/display agree.
             if not access_type and "group_ids" in vals:
-                ids = self._resolve_group_ids(vals["group_ids"])
+                # Implied groups count too, so importing only an Advanced Portal access (e.g.
+                # "Portal Backend: Holidays") is recognized as Portal Backend.
+                groups = self.env["res.groups"].browse(self._resolve_group_ids(vals["group_ids"]))
+                ids = set(groups.all_implied_ids.ids)
                 # Only reclassify when no internal group is imported alongside (group_user wins).
                 if group_user_id not in ids and group_pb_id in ids:
                     access_type = vals["access_type"] = "portal_backend"
