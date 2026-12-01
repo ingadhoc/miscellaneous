@@ -124,6 +124,752 @@ class BaseCompanyDependent(models.AbstractModel):
         return Domain.TRUE
 
     # ------------------------------------------------------------------
+<<<<<<< 5285d46b6952aa2d9680515ee2a76702a00d0c36
+||||||| e1d2464c323c77fb25dcea81f414992324f1d468
+    # Detección de estrategia (JSON directo vs ORM puro)
+    # ------------------------------------------------------------------
+
+    def _depends_on_company(self, field):
+        """True when ``field`` depends on the ``company`` context key."""
+        return "company" in self.env.registry.field_depends_context[field]
+
+    def _detect_field_strategy(self, res_model, field_name):
+        """Determina si un campo debe usar lectura JSONB directa o ORM puro.
+
+        :returns: ``'json'`` si el campo es un company_dependent nativo con
+                  columna JSONB, ``'orm'`` si es computed/related/inverse que
+                  expone datos company_dependent a través de la API ORM.
+        """
+        field = self.env[res_model]._fields.get(field_name)
+        if not field:
+            raise ValueError(f"El campo '{field_name}' no existe en '{res_model}'.")
+
+        # Caso nativo: company_dependent + stored → JSONB directo
+        if field.company_dependent and field.store:
+            return "json"
+
+        # Caso ORM: computed con depends_context('company')
+        if self._depends_on_company(field):
+            return "orm"
+
+        # Caso related: seguir la cadena hasta el campo real
+        if field.related:
+            return self._detect_related_strategy(res_model, field)
+
+        raise ValueError(
+            f"El campo '{field_name}' en '{res_model}' no es company_dependent " f"ni depende del contexto de compañía."
+        )
+
+    def _detect_related_strategy(self, res_model, field):
+        """Sigue la cadena ``related`` para detectar si el campo destino es CD."""
+        related_parts = field.related.split(".")
+        current_model = res_model
+        for part in related_parts[:-1]:
+            rel_field = self.env[current_model]._fields.get(part)
+            if not rel_field:
+                break
+            if rel_field.type in ("many2one", "many2many", "one2many"):
+                current_model = rel_field.comodel_name
+            else:
+                break
+        final_field = self.env[current_model]._fields.get(related_parts[-1])
+        if final_field and (final_field.company_dependent or self._depends_on_company(final_field)):
+            return "orm"
+        raise ValueError(f"El campo '{field.name}' en '{res_model}' no traza a un campo company_dependent.")
+
+    def _resolve_orm_target(self, res_model, res_id, field_name):
+        """Para campos computed/related, resuelve el modelo, campo y registro
+        reales sobre los que operar con la estrategia ORM.
+
+        Para ``res.config.settings`` con ``related='company_id.xxx'``, opera
+        directamente sobre ``res.company``.
+
+        Other modules extend it for their models (e.g.
+        ``product_company_dependent`` for ``product.template``).
+
+        :returns: tupla ``(target_model, target_field_name, target_id)``
+        """
+        field = self.env[res_model]._fields.get(field_name)
+
+        # Estrategia B: auto-detección para res.config.settings related fields
+        if field.related:
+            related_parts = field.related.split(".")
+            if len(related_parts) == 2 and related_parts[0] == "company_id":
+                # related='company_id.xxx' → operar sobre res.company
+                real_field_name = related_parts[1]
+                real_model = "res.company"
+                real_id = self.env.company.id
+                return real_model, real_field_name, real_id
+
+            # Related genérico: seguir la cadena, pero solo a través de many2one.
+            # Atravesar one2many/many2many devolvería un recordset multi y current.id
+            # tomaría un registro arbitrario, lo que llevaría a leer/escribir el target
+            # equivocado. Si la cadena no es traversable, caemos al fallback.
+            record = self.env[res_model].browse(res_id)
+            current = record
+            traversable = True
+            for part in related_parts[:-1]:
+                rel_field = current._fields.get(part)
+                if not rel_field or rel_field.type != "many2one":
+                    traversable = False
+                    break
+                current = current[part]
+            if traversable and current and len(current) == 1:
+                return current._name, related_parts[-1], current.id
+
+        # Fallback: usar el modelo/registro original con ORM puro
+        return res_model, field_name, res_id
+
+    # ------------------------------------------------------------------
+    # Lectura ORM (sin JSONB)
+    # ------------------------------------------------------------------
+
+    def _build_row_data_orm(self, field, record, company):  # noqa: C901
+        """Construye el dict de una fila usando lectura ORM pura (with_company).
+
+        No accede a columnas JSONB; lee el valor a través del ORM estándar
+        iterando por compañías con ``record.with_company(company)``.
+        """
+        rec = record.with_company(company)
+        # One company with incomplete config must not break the whole dialog:
+        # its row just shows empty. Database and programming errors still raise.
+        try:
+            raw_val = rec[field.name]
+        except READ_ERRORS:
+            _logger.debug("[CD ORM GET] cannot read %s for company %s", field.name, company.id, exc_info=True)
+            raw_val = None
+
+        # Obtener el valor de la compañía base (sin context) para comparar
+        base_company = record.company_id if hasattr(record, "company_id") and record.company_id else self.env.company
+        try:
+            base_val = record.with_company(base_company)[field.name]
+        except READ_ERRORS:
+            _logger.debug("[CD ORM GET] cannot read base value of %s", field.name, exc_info=True)
+            base_val = None
+
+        value_id = None
+        display_value = None
+        fallback_value_id = None
+        fallback_display_value = None
+        selection_options = None
+
+        if field.type == "many2one":
+            value_id = raw_val.id if raw_val else None
+            display_value = raw_val.display_name if raw_val else None
+            fallback_value_id = base_val.id if base_val else None
+            fallback_display_value = base_val.display_name if base_val else None
+
+        elif field.type == "selection":
+            selection_options = (
+                list(field.selection)
+                if isinstance(field.selection, list)
+                else [(k, str(v)) for k, v in field._description_selection(rec.env)]
+            )
+            value_id = raw_val
+            for key, label in selection_options:
+                if key == raw_val:
+                    display_value = str(label)
+                    break
+            if display_value is None and raw_val is not None:
+                display_value = str(raw_val)
+            fallback_value_id = base_val
+            for key, label in selection_options:
+                if key == base_val:
+                    fallback_display_value = str(label)
+                    break
+
+        elif field.type in ("float", "integer", "monetary"):
+            val = raw_val if raw_val is not False else None
+            value_id = val
+            display_value = str(val) if val is not None else ""
+            fb = base_val if base_val is not False else None
+            fallback_value_id = fb
+            fallback_display_value = str(fb) if fb is not None else ""
+
+        elif field.type == "boolean":
+            value_id = bool(raw_val) if raw_val is not None else False
+            display_value = str(value_id)
+            fallback_value_id = bool(base_val) if base_val is not None else False
+            fallback_display_value = str(fallback_value_id)
+
+        elif field.type in ("char", "text"):
+            value_id = raw_val
+            display_value = raw_val or ""
+            fallback_value_id = base_val
+            fallback_display_value = base_val or ""
+
+        elif field.type == "date":
+            if hasattr(raw_val, "isoformat"):
+                raw_val = raw_val.isoformat()
+            value_id = raw_val
+            display_value = raw_val
+            fb = base_val
+            if hasattr(fb, "isoformat"):
+                fb = fb.isoformat()
+            fallback_value_id = fb
+            fallback_display_value = fb
+
+        # Para ORM mode, usamos heurística para is_specific: comparamos con
+        # la compañía base. Si difiere, lo consideramos específico.
+        # Para el campo real subyacente, intentamos leer el JSONB si es posible.
+        is_specific = self._check_orm_is_specific(record, field, company)
+
+        row_domain = []
+        if field.type == "many2one":
+            comodel = self.env[field.comodel_name]
+            static_domain = self._get_field_static_domain(field, rec)
+            # Solo aplicar _check_company_domain cuando el comodelo tiene company_id
+            # como campo propio. Si tiene company_ids (One2many) pero no company_id,
+            # el default del ORM produce un dominio con company_id inválido.
+            if "company_id" in comodel._fields:
+                company_domain = Domain(comodel._check_company_domain(company))
+                row_domain = list(static_domain & company_domain)
+            else:
+                row_domain = list(static_domain)
+
+        row = {
+            "company_id": company.id,
+            "company_name": company.name,
+            "is_specific": is_specific,
+            "value_id": value_id,
+            "display_value": display_value,
+            "fallback_value_id": fallback_value_id,
+            "fallback_display_value": fallback_display_value,
+            "domain": row_domain,
+        }
+        if selection_options is not None:
+            row["selection_options"] = selection_options
+        return row
+
+    def _check_orm_is_specific(self, record, field, company):
+        """Determina si el valor del campo es específico para ``company``.
+
+        Intenta resolver al campo CD subyacente para consultar el JSONB real.
+        Si el subyacente no tiene columna JSONB (computed puro sin almacenamiento
+        propio), devuelve ``False`` — el badge Specific/Default no es fiable en
+        ese caso y un falso positivo es más dañino que un falso negativo.
+        """
+        try:
+            target_model, target_field, target_id = self._resolve_orm_target(record._name, record.id, field.name)
+            target_field_obj = self.env[target_model]._fields.get(target_field)
+            if target_field_obj and target_field_obj.company_dependent and target_field_obj.store:
+                raw_json = self._get_raw_json(self.env[target_model]._table, target_field, target_id)
+                return str(company.id) in raw_json
+        except (ValueError, AccessError, MissingError):
+            pass
+
+        # Computed puro sin JSONB: no se puede determinar is_specific sin ambigüedad.
+        return False
+
+    # ------------------------------------------------------------------
+    # Escritura ORM (sin JSONB)
+    # ------------------------------------------------------------------
+
+    def _raise_not_manageable(self):
+        raise UserError(self.env._("This value cannot be managed per company from here. Switch company to edit it."))
+
+    def _check_orm_target(self, target_model, target_field, target_id):
+        """Refuse targets the dialog cannot persist per company.
+
+        Call it after the access check on ``target_model``.
+        """
+        Target = self.env[target_model]
+        if Target._transient:
+            self._raise_not_manageable()
+        if not Target.browse(target_id).exists():
+            raise MissingError(self.env._("The record to edit no longer exists."))
+
+    def _set_values_orm(self, res_model, res_id, field_name, values_dict):
+        """Escribe valores por compañía usando ORM con with_company.
+
+        Resuelve el target real (ej. res.company para settings, product.product
+        para product.template) y escribe mediante el ORM estándar.
+
+        ``RESET`` only makes sense when the resolved target is a native company
+        dependent field: then this method delegates to the JSON writer, which
+        removes the JSONB key. A plain column has no default to go back to, so
+        RESET is reported as skipped.
+
+        Access control: el método público que orquesta este path
+        (``set_company_dependent_values``) chequea ``write`` sobre el
+        ``res_model`` original; acá además chequeamos ``write`` sobre el
+        ``target_model`` resuelto. Las cías del payload se filtran a
+        ``self.env.companies`` para evitar escrituras cross-company por RPC.
+        """
+        target_model, target_field, target_id = self._resolve_orm_target(res_model, res_id, field_name)
+        # Access control sobre el target resuelto (el público ya validó el res_model
+        # original; acá cerramos el segundo modelo cuando el resolver salta de
+        # res.config.settings a res.company / product.product / etc.).
+        self.env["ir.model.access"].check(target_model, "write")
+        self._check_orm_target(target_model, target_field, target_id)
+        _logger.debug(
+            "[CD ORM SET] res_model=%s res_id=%s field=%s → target=(%s, %s, %s) values=%s",
+            res_model,
+            res_id,
+            field_name,
+            target_model,
+            target_field,
+            target_id,
+            values_dict,
+        )
+
+        target_field_obj = self.env[target_model]._fields.get(target_field)
+        record = self.env[target_model].browse(target_id)
+
+        # Si el target resuelto es un campo CD nativo, delegamos al writer
+        # JSON original que tiene mejor manejo de fallbacks y sanitización.
+        if target_field_obj and target_field_obj.company_dependent and target_field_obj.store:
+            _logger.debug("[CD ORM SET] delegating to JSON writer (target field is CD native)")
+            return self.set_company_dependent_values(target_model, target_id, target_field, values_dict)
+
+        # Filtrar a las cías accesibles para el usuario: un RPC malicioso podría
+        # incluir IDs fuera de env.companies; los descartamos antes de escribir.
+        accessible_ids = set(self.env.companies.ids)
+
+        # Escritura ORM pura
+        saved = []
+        skipped = []
+
+        for company_id_str, value in values_dict.items():
+            company_id = int(company_id_str)
+            company = self.env["res.company"].browse(company_id)
+            if company_id not in accessible_ids:
+                # Defensive skip: a malicious RPC payload listed a company the
+                # caller cannot access. Info-level — the structured `skipped`
+                # list below is what callers should consume; a WARNING here
+                # breaks runbot's strict-warning policy on the Adhoc CI.
+                _logger.info(
+                    "_set_values_orm: skip company id=%s — not in env.companies",
+                    company_id,
+                )
+                skipped.append({"id": company_id, "name": company.name or "", "reason": "no access to company"})
+                continue
+            if value == "RESET":
+                skipped.append({"id": company_id, "name": company.name, "reason": "reset not supported"})
+                continue
+
+            try:
+                with self.env.cr.savepoint():
+                    # Para res.company cada compañía ES un registro distinto;
+                    # with_company no cambia el record.id, solo el contexto.
+                    if target_model == "res.company":
+                        rec = self.env["res.company"].browse(company_id)
+                    else:
+                        rec = record.with_company(company)
+                    before = rec[target_field]
+                    rec.write({target_field: value})
+                    after = rec[target_field]
+                    _logger.debug(
+                        "[CD ORM SET] wrote company=%s rec=%s.%s=%s (before=%r after=%r)",
+                        company.name,
+                        rec._name,
+                        rec.id,
+                        value,
+                        before,
+                        after,
+                    )
+                saved.append(company_id)
+            except (ValidationError, UserError) as exc:
+                reason = exc.args[0] if exc.args else str(exc)
+                if hasattr(reason, "__html__"):
+                    reason = str(reason)
+                _logger.warning(
+                    "set_values_orm: skip company %s (id=%s) — %s",
+                    company.name,
+                    company_id,
+                    reason,
+                )
+                skipped.append({"id": company_id, "name": company.name, "reason": str(reason)})
+
+        return {"saved": saved, "skipped": skipped}
+
+    # ------------------------------------------------------------------
+=======
+    # Detección de estrategia (JSON directo vs ORM puro)
+    # ------------------------------------------------------------------
+
+    def _depends_on_company(self, field):
+        """True when ``field`` depends on the ``company`` context key."""
+        return "company" in self.env.registry.field_depends_context[field]
+
+    def _detect_field_strategy(self, res_model, field_name):
+        """Determina si un campo debe usar lectura JSONB directa o ORM puro.
+
+        :returns: ``'json'`` si el campo es un company_dependent nativo con
+                  columna JSONB, ``'orm'`` si es computed/related/inverse que
+                  expone datos company_dependent a través de la API ORM.
+        """
+        field = self.env[res_model]._fields.get(field_name)
+        if not field:
+            raise ValueError(f"El campo '{field_name}' no existe en '{res_model}'.")
+
+        # Caso nativo: company_dependent + stored → JSONB directo
+        if field.company_dependent and field.store:
+            return "json"
+
+        # Caso ORM: computed con depends_context('company')
+        if self._depends_on_company(field):
+            return "orm"
+
+        # Caso related: seguir la cadena hasta el campo real
+        if field.related:
+            return self._detect_related_strategy(res_model, field)
+
+        raise ValueError(
+            f"El campo '{field_name}' en '{res_model}' no es company_dependent " f"ni depende del contexto de compañía."
+        )
+
+    def _detect_related_strategy(self, res_model, field):
+        """Sigue la cadena ``related`` para detectar si el campo destino es CD."""
+        related_parts = field.related.split(".")
+        current_model = res_model
+        for part in related_parts[:-1]:
+            rel_field = self.env[current_model]._fields.get(part)
+            if not rel_field:
+                break
+            if rel_field.type in ("many2one", "many2many", "one2many"):
+                current_model = rel_field.comodel_name
+            else:
+                break
+        final_field = self.env[current_model]._fields.get(related_parts[-1])
+        if final_field and (final_field.company_dependent or self._depends_on_company(final_field)):
+            return "orm"
+        raise ValueError(f"El campo '{field.name}' en '{res_model}' no traza a un campo company_dependent.")
+
+    def _resolve_orm_target(self, res_model, res_id, field_name):
+        """Para campos computed/related, resuelve el modelo, campo y registro
+        reales sobre los que operar con la estrategia ORM.
+
+        Para ``res.config.settings`` con ``related='company_id.xxx'``, opera
+        directamente sobre ``res.company``.
+
+        Other modules extend it for their models (e.g.
+        ``product_company_dependent`` for ``product.template``).
+
+        :returns: tupla ``(target_model, target_field_name, target_id)``
+        """
+        field = self.env[res_model]._fields.get(field_name)
+
+        # Estrategia B: auto-detección para res.config.settings related fields
+        if field.related:
+            related_parts = field.related.split(".")
+            if len(related_parts) == 2 and related_parts[0] == "company_id":
+                # related='company_id.xxx' → operar sobre res.company
+                real_field_name = related_parts[1]
+                real_model = "res.company"
+                real_id = self.env.company.id
+                return real_model, real_field_name, real_id
+
+            # Related genérico: seguir la cadena, pero solo a través de many2one.
+            # Atravesar one2many/many2many devolvería un recordset multi y current.id
+            # tomaría un registro arbitrario, lo que llevaría a leer/escribir el target
+            # equivocado. Si la cadena no es traversable, caemos al fallback.
+            record = self.env[res_model].browse(res_id)
+            current = record
+            traversable = True
+            for part in related_parts[:-1]:
+                rel_field = current._fields.get(part)
+                if not rel_field or rel_field.type != "many2one":
+                    traversable = False
+                    break
+                current = current[part]
+            if traversable and current and len(current) == 1:
+                return current._name, related_parts[-1], current.id
+
+        # Fallback: usar el modelo/registro original con ORM puro
+        return res_model, field_name, res_id
+
+    # ------------------------------------------------------------------
+    # Lectura ORM (sin JSONB)
+    # ------------------------------------------------------------------
+
+    def _build_row_data_orm(self, field, record, company):  # noqa: C901
+        """Construye el dict de una fila usando lectura ORM pura (with_company).
+
+        No accede a columnas JSONB; lee el valor a través del ORM estándar
+        iterando por compañías con ``record.with_company(company)``.
+        """
+        rec = record.with_company(company)
+        # One company with incomplete config must not break the whole dialog:
+        # its row just shows empty. Database and programming errors still raise.
+        try:
+            raw_val = rec[field.name]
+        except READ_ERRORS:
+            _logger.debug("[CD ORM GET] cannot read %s for company %s", field.name, company.id, exc_info=True)
+            raw_val = None
+
+        # Obtener el valor de la compañía base (sin context) para comparar
+        base_company = record.company_id if hasattr(record, "company_id") and record.company_id else self.env.company
+        try:
+            base_val = record.with_company(base_company)[field.name]
+        except READ_ERRORS:
+            _logger.debug("[CD ORM GET] cannot read base value of %s", field.name, exc_info=True)
+            base_val = None
+
+        value_id = None
+        display_value = None
+        fallback_value_id = None
+        fallback_display_value = None
+        selection_options = None
+
+        if field.type == "many2one":
+            value_id = raw_val.id if raw_val else None
+            display_value = raw_val.display_name if raw_val else None
+            fallback_value_id = base_val.id if base_val else None
+            fallback_display_value = base_val.display_name if base_val else None
+
+        elif field.type == "selection":
+            selection_options = (
+                list(field.selection)
+                if isinstance(field.selection, list)
+                else [(k, str(v)) for k, v in field._description_selection(rec.env)]
+            )
+            value_id = raw_val
+            for key, label in selection_options:
+                if key == raw_val:
+                    display_value = str(label)
+                    break
+            if display_value is None and raw_val is not None:
+                display_value = str(raw_val)
+            fallback_value_id = base_val
+            for key, label in selection_options:
+                if key == base_val:
+                    fallback_display_value = str(label)
+                    break
+
+        elif field.type in ("float", "integer", "monetary"):
+            val = raw_val if raw_val is not False else None
+            value_id = val
+            display_value = str(val) if val is not None else ""
+            fb = base_val if base_val is not False else None
+            fallback_value_id = fb
+            fallback_display_value = str(fb) if fb is not None else ""
+
+        elif field.type == "boolean":
+            value_id = bool(raw_val) if raw_val is not None else False
+            display_value = str(value_id)
+            fallback_value_id = bool(base_val) if base_val is not None else False
+            fallback_display_value = str(fallback_value_id)
+
+        elif field.type in ("char", "text"):
+            value_id = raw_val
+            display_value = raw_val or ""
+            fallback_value_id = base_val
+            fallback_display_value = base_val or ""
+
+        elif field.type == "date":
+            if hasattr(raw_val, "isoformat"):
+                raw_val = raw_val.isoformat()
+            value_id = raw_val
+            display_value = raw_val
+            fb = base_val
+            if hasattr(fb, "isoformat"):
+                fb = fb.isoformat()
+            fallback_value_id = fb
+            fallback_display_value = fb
+
+        # Para ORM mode, usamos heurística para is_specific: comparamos con
+        # la compañía base. Si difiere, lo consideramos específico.
+        # Para el campo real subyacente, intentamos leer el JSONB si es posible.
+        is_specific = self._check_orm_is_specific(record, field, company)
+
+        row_domain = []
+        if field.type == "many2one":
+            comodel = self.env[field.comodel_name]
+            static_domain = self._get_field_static_domain(field, rec)
+            # Solo aplicar _check_company_domain cuando el comodelo tiene company_id
+            # como campo propio. Si tiene company_ids (One2many) pero no company_id,
+            # el default del ORM produce un dominio con company_id inválido.
+            if "company_id" in comodel._fields:
+                company_domain = Domain(comodel._check_company_domain(company))
+                row_domain = list(static_domain & company_domain)
+            else:
+                row_domain = list(static_domain)
+
+        row = {
+            "company_id": company.id,
+            "company_name": company.name,
+            "is_specific": is_specific,
+            "value_id": value_id,
+            "display_value": display_value,
+            "fallback_value_id": fallback_value_id,
+            "fallback_display_value": fallback_display_value,
+            "domain": row_domain,
+        }
+        if selection_options is not None:
+            row["selection_options"] = selection_options
+        return row
+
+    def _check_orm_is_specific(self, record, field, company):
+        """Determina si el valor del campo es específico para ``company``.
+
+        Intenta resolver al campo CD subyacente para consultar el JSONB real.
+        Si el subyacente no tiene columna JSONB (computed puro sin almacenamiento
+        propio), devuelve ``False`` — el badge Specific/Default no es fiable en
+        ese caso y un falso positivo es más dañino que un falso negativo.
+        """
+        try:
+            target_model, target_field, target_id = self._resolve_orm_target(record._name, record.id, field.name)
+            target_field_obj = self.env[target_model]._fields.get(target_field)
+            if target_field_obj and target_field_obj.company_dependent and target_field_obj.store:
+                raw_json = self._get_raw_json(self.env[target_model]._table, target_field, target_id)
+                return str(company.id) in raw_json
+        except (ValueError, AccessError, MissingError):
+            pass
+
+        # Computed puro sin JSONB: no se puede determinar is_specific sin ambigüedad.
+        return False
+
+    # ------------------------------------------------------------------
+    # Escritura ORM (sin JSONB)
+    # ------------------------------------------------------------------
+
+    def _raise_not_manageable(self):
+        raise UserError(self.env._("This value cannot be managed per company from here. Switch company to edit it."))
+
+    def _check_orm_target(self, target_model, target_field, target_id):
+        """Refuse targets the dialog cannot persist per company.
+
+        Call it after the access check on ``target_model``.
+        """
+        Target = self.env[target_model]
+        if Target._transient:
+            self._raise_not_manageable()
+        if not Target.browse(target_id).exists():
+            raise MissingError(self.env._("The record to edit no longer exists."))
+
+    def _is_orm_manageable(self, res_model, res_id, field_name):
+        """True when the per-company dialog can operate on ``field_name``.
+
+        Runs the same checks as ``_get_values_orm`` without building any row,
+        so it is cheap enough to probe several candidate fields in a row.
+        """
+        if res_model not in self.env:
+            return False
+        model_obj = self.env[res_model]
+        if field_name not in model_obj._fields:
+            return False
+        try:
+            target_model, target_field, target_id = self._resolve_orm_target(res_model, res_id, field_name)
+        except READ_ERRORS:
+            return False
+        if target_model not in self.env:
+            return False
+        target = self.env[target_model]
+        if target._transient or target_field not in target._fields:
+            return False
+        try:
+            self.env["ir.model.access"].check(target_model, "read")
+        except AccessError:
+            return False
+        return bool(target.browse(target_id).exists())
+
+    def _set_values_orm(self, res_model, res_id, field_name, values_dict):
+        """Escribe valores por compañía usando ORM con with_company.
+
+        Resuelve el target real (ej. res.company para settings, product.product
+        para product.template) y escribe mediante el ORM estándar.
+
+        ``RESET`` only makes sense when the resolved target is a native company
+        dependent field: then this method delegates to the JSON writer, which
+        removes the JSONB key. A plain column has no default to go back to, so
+        RESET is reported as skipped.
+
+        Access control: el método público que orquesta este path
+        (``set_company_dependent_values``) chequea ``write`` sobre el
+        ``res_model`` original; acá además chequeamos ``write`` sobre el
+        ``target_model`` resuelto. Las cías del payload se filtran a
+        ``self.env.companies`` para evitar escrituras cross-company por RPC.
+        """
+        target_model, target_field, target_id = self._resolve_orm_target(res_model, res_id, field_name)
+        # Access control sobre el target resuelto (el público ya validó el res_model
+        # original; acá cerramos el segundo modelo cuando el resolver salta de
+        # res.config.settings a res.company / product.product / etc.).
+        self.env["ir.model.access"].check(target_model, "write")
+        self._check_orm_target(target_model, target_field, target_id)
+        _logger.debug(
+            "[CD ORM SET] res_model=%s res_id=%s field=%s → target=(%s, %s, %s) values=%s",
+            res_model,
+            res_id,
+            field_name,
+            target_model,
+            target_field,
+            target_id,
+            values_dict,
+        )
+
+        target_field_obj = self.env[target_model]._fields.get(target_field)
+        record = self.env[target_model].browse(target_id)
+
+        # Si el target resuelto es un campo CD nativo, delegamos al writer
+        # JSON original que tiene mejor manejo de fallbacks y sanitización.
+        if target_field_obj and target_field_obj.company_dependent and target_field_obj.store:
+            _logger.debug("[CD ORM SET] delegating to JSON writer (target field is CD native)")
+            return self.set_company_dependent_values(target_model, target_id, target_field, values_dict)
+
+        # Filtrar a las cías accesibles para el usuario: un RPC malicioso podría
+        # incluir IDs fuera de env.companies; los descartamos antes de escribir.
+        accessible_ids = set(self.env.companies.ids)
+
+        # Escritura ORM pura
+        saved = []
+        skipped = []
+
+        for company_id_str, value in values_dict.items():
+            company_id = int(company_id_str)
+            company = self.env["res.company"].browse(company_id)
+            if company_id not in accessible_ids:
+                # Defensive skip: a malicious RPC payload listed a company the
+                # caller cannot access. Info-level — the structured `skipped`
+                # list below is what callers should consume; a WARNING here
+                # breaks runbot's strict-warning policy on the Adhoc CI.
+                _logger.info(
+                    "_set_values_orm: skip company id=%s — not in env.companies",
+                    company_id,
+                )
+                skipped.append({"id": company_id, "name": company.name or "", "reason": "no access to company"})
+                continue
+            if value == "RESET":
+                skipped.append({"id": company_id, "name": company.name, "reason": "reset not supported"})
+                continue
+
+            try:
+                with self.env.cr.savepoint():
+                    # Para res.company cada compañía ES un registro distinto;
+                    # with_company no cambia el record.id, solo el contexto.
+                    if target_model == "res.company":
+                        rec = self.env["res.company"].browse(company_id)
+                    else:
+                        rec = record.with_company(company)
+                    before = rec[target_field]
+                    rec.write({target_field: value})
+                    after = rec[target_field]
+                    _logger.debug(
+                        "[CD ORM SET] wrote company=%s rec=%s.%s=%s (before=%r after=%r)",
+                        company.name,
+                        rec._name,
+                        rec.id,
+                        value,
+                        before,
+                        after,
+                    )
+                saved.append(company_id)
+            except (ValidationError, UserError) as exc:
+                reason = exc.args[0] if exc.args else str(exc)
+                if hasattr(reason, "__html__"):
+                    reason = str(reason)
+                _logger.warning(
+                    "set_values_orm: skip company %s (id=%s) — %s",
+                    company.name,
+                    company_id,
+                    reason,
+                )
+                skipped.append({"id": company_id, "name": company.name, "reason": str(reason)})
+
+        return {"saved": saved, "skipped": skipped}
+
+    # ------------------------------------------------------------------
+>>>>>>> 1965a204c0bf71395ac3c429a1029bfa3ac80e47
     # API pública (llamada desde el frontend via RPC)
     # ------------------------------------------------------------------
 
@@ -582,6 +1328,96 @@ class BaseCompanyDependent(models.AbstractModel):
                 skipped.append({"id": company_id, "name": company.name, "reason": str(reason)})
 
         return {"saved": saved, "skipped": skipped}
+
+    @api.model
+    def resolve_manageable_fields(self, res_model, res_id, field_names):
+        """Keep, among ``field_names``, the ones the dialog can manage.
+
+        A ``<setting company_dependent="1">`` labels a whole block and the
+        fields that vary per company are not always the first one, nor only
+        one: ``Quotation Templates`` opens with the group flag and holds a
+        single per-company field, while ``Inter-Company Transactions`` opens
+        with the module flag and holds four. The client sends the fields it
+        rendered, in view order, and gets back those it can operate, in the
+        same order.
+
+        :param field_names: candidate field names, in the order they appear.
+        :returns: list of ``{'field_name': str, 'field_string': str}``, empty
+                  when none of them can be managed per company.
+        """
+        self.env["ir.model.access"].check(res_model, "read")
+        usable = [f for f in (field_names or []) if self._is_orm_manageable(res_model, res_id, f)]
+        if not usable:
+            return []
+        descriptions = self.env[res_model].fields_get(usable, ["string"])
+        return [
+            {
+                "field_name": field_name,
+                "field_string": descriptions.get(field_name, {}).get("string") or field_name,
+            }
+            for field_name in usable
+        ]
+
+    @api.model
+    def get_company_dependent_values_multi(self, res_model, res_id, field_names, mode=None):
+        """Per-company values of several fields at once, indexed by company.
+
+        The dialog of a settings block shows one column per field and one row
+        per company, so it needs them together and already paired: reading
+        them one by one would leave the client joining rows by company id.
+
+        :returns: dict with ``fields`` (metadata, in the order asked) and
+                  ``rows`` (one per company, with a ``values`` dict keyed by
+                  field name).
+        """
+        fields_meta = []
+        rows_by_company = {}
+        company_order = []
+        descriptions = self.env[res_model].fields_get(list(field_names or []), ["string"])
+
+        for field_name in field_names or []:
+            result = self.get_company_dependent_values(res_model, res_id, field_name, mode=mode)
+            fields_meta.append(
+                {
+                    "field_name": field_name,
+                    "field_string": descriptions.get(field_name, {}).get("string") or field_name,
+                    "field_type": result["field_type"],
+                    "comodel_name": result.get("comodel_name"),
+                    "selection_options": result.get("selection_options"),
+                    "can_reset": result.get("can_reset", True),
+                }
+            )
+            for row in result["values"]:
+                company_id = row["company_id"]
+                if company_id not in rows_by_company:
+                    rows_by_company[company_id] = {
+                        "company_id": company_id,
+                        "company_name": row["company_name"],
+                        "parent_id": row.get("parent_id"),
+                        "level": row.get("level", 1),
+                        "has_children": row.get("has_children", False),
+                        "child_ids": row.get("child_ids", []),
+                        "values": {},
+                    }
+                    company_order.append(company_id)
+                rows_by_company[company_id]["values"][field_name] = row
+
+        return {"fields": fields_meta, "rows": [rows_by_company[c] for c in company_order]}
+
+    @api.model
+    def set_company_dependent_values_multi(self, res_model, res_id, values_by_field, mode=None):
+        """Save several fields of the same record in one call.
+
+        Each field keeps its own savepoint behaviour: a company crossover on
+        one field does not roll back what the others already wrote.
+
+        :param values_by_field: ``{field_name: {str(company_id): value}}``.
+        :returns: ``{field_name: {'saved': [...], 'skipped': [...]}}``.
+        """
+        return {
+            field_name: self.set_company_dependent_values(res_model, res_id, field_name, values_dict, mode=mode)
+            for field_name, values_dict in (values_by_field or {}).items()
+        }
 
     @api.model
     def get_company_dependent_meta(self, res_model, res_id):

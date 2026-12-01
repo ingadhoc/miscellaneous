@@ -32,3 +32,26 @@ class CompanyDependentTester(models.Model):
     partner_id = fields.Many2one("res.partner", company_dependent=True)
     partner_regular_id = fields.Many2one("res.partner")
     currency_id = fields.Many2one("res.currency", company_dependent=True)
+<<<<<<< 5285d46b6952aa2d9680515ee2a76702a00d0c36
+||||||| e1d2464c323c77fb25dcea81f414992324f1d468
+    company_id = fields.Many2one("res.company")
+    company_color = fields.Char(related="company_id.primary_color", readonly=False)
+=======
+    company_id = fields.Many2one("res.company")
+    company_color = fields.Char(related="company_id.primary_color", readonly=False)
+
+
+class CompanyDependentSettingsTester(models.TransientModel):
+    """Transient model registered only during the tests. Mirrors a
+    ``<setting company_dependent="1">`` block: a flag that cannot be managed
+    per company next to several ``company_id.x`` related fields that can, like
+    the inter-company block once its module is installed."""
+
+    _name = "company.dependent.settings.tester"
+    _description = "Company Dependent Settings Tester (tests only)"
+
+    group_flag = fields.Boolean()
+    company_id = fields.Many2one("res.company", default=lambda self: self.env.company)
+    company_color = fields.Char(related="company_id.primary_color", readonly=False, string="Company Color")
+    company_email = fields.Char(related="company_id.email", readonly=False, string="Company Email")
+>>>>>>> 1965a204c0bf71395ac3c429a1029bfa3ac80e47

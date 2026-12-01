@@ -360,6 +360,95 @@
     <!-- ──────────────────────────────────────────────────────────────────── -->
     <!--  CompanyDependentDialog                                              -->
     <!-- ──────────────────────────────────────────────────────────────────── -->
+    <!-- Celda de valor de un campo para una compañía.
+         Se llama con `field` y `row` en el contexto. -->
+    <t t-name="base_company_dependent.CompanyDependentValueCell">
+        <!-- Many2One -->
+        <t t-if="field.field_type === 'many2one'">
+            <div t-att-class="{ 'o_cd_fallback': !isSpecificRow(field, row) }">
+                <AutoComplete
+                    t-key="getAutoCompleteKey(field, row)"
+                    value="getDisplayValue(field, row)"
+                    sources="getAutoCompleteSources(field, row)"
+                    onChange.bind="(info) => this.onAutoCompleteChange(field, row, info)"
+                    placeholder="getRowPlaceholder(field, row)"
+                    class="'o_input w-100'"
+                />
+            </div>
+        </t>
+
+        <!-- Selection -->
+        <t t-elif="field.field_type === 'selection'">
+            <select
+                t-att-class="'o_input w-100' + (!isSpecificRow(field, row) ? ' text-muted' : '')"
+                t-on-change="(ev) => this.onSelectionChange(field, row, ev)"
+            >
+                <option value="" t-att-selected="_getEffectiveRow(field, row).value_id === null || _getEffectiveRow(field, row).value_id === undefined">—</option>
+                <t t-foreach="field.selection_options || []" t-as="opt" t-key="opt[0]">
+                    <option
+                        t-att-value="opt[0] === false ? '__false__' : opt[0]"
+                        t-att-selected="_getEffectiveRow(field, row).value_id === opt[0]"
+                    >
+                        <t t-esc="opt[1]"/>
+                    </option>
+                </t>
+            </select>
+        </t>
+
+        <!-- Float / Integer / Monetary -->
+        <t t-elif="field.field_type === 'float' || field.field_type === 'integer' || field.field_type === 'monetary'">
+            <input
+                type="number"
+                t-att-class="'o_input w-100' + (!isSpecificRow(field, row) ? ' text-muted' : '')"
+                t-att-value="getDisplayValue(field, row)"
+                t-att-step="field.field_type === 'integer' ? '1' : 'any'"
+                t-on-change="(ev) => this.onScalarChange(field, row, ev)"
+            />
+        </t>
+
+        <!-- Boolean -->
+        <t t-elif="field.field_type === 'boolean'">
+            <div class="form-check form-switch d-flex justify-content-start ms-1">
+                <input
+                    class="form-check-input"
+                    type="checkbox"
+                    t-att-checked="_getEffectiveRow(field, row).value_id"
+                    t-on-change="(ev) => this.onBooleanChange(field, row, ev)"
+                />
+            </div>
+        </t>
+
+        <!-- Date -->
+        <t t-elif="field.field_type === 'date'">
+            <input
+                type="date"
+                t-att-class="'o_input w-100' + (!isSpecificRow(field, row) ? ' text-muted' : '')"
+                t-att-value="getDisplayValue(field, row)"
+                t-on-change="(ev) => this.onScalarChange(field, row, ev)"
+            />
+        </t>
+
+        <!-- Datetime -->
+        <t t-elif="field.field_type === 'datetime'">
+            <input
+                type="datetime-local"
+                t-att-class="'o_input w-100' + (!isSpecificRow(field, row) ? ' text-muted' : '')"
+                t-att-value="getDisplayValue(field, row)"
+                t-on-change="(ev) => this.onScalarChange(field, row, ev)"
+            />
+        </t>
+
+        <!-- Char / Text (fallback) -->
+        <t t-else="">
+            <input
+                type="text"
+                t-att-class="'o_input w-100' + (!isSpecificRow(field, row) ? ' text-muted' : '')"
+                t-att-value="getDisplayValue(field, row)"
+                t-on-change="(ev) => this.onScalarChange(field, row, ev)"
+            />
+        </t>
+    </t>
+
     <t t-name="base_company_dependent.CompanyDependentDialog">
         <Dialog t-props="{ title: this.title, size: 'lg' }">
             <div class="o_cd_dialog">
@@ -372,14 +461,27 @@
                     </div>
                 </t>
 
-                <!-- Tabla jerárquica de valores -->
+                <!-- Tabla jerárquica de valores: una fila por compañía y una
+                     columna por campo gestionable del bloque. -->
                 <t t-else="">
                     <table class="table table-sm align-middle o_cd_table">
                         <thead>
                             <tr>
+<<<<<<< 5285d46b6952aa2d9680515ee2a76702a00d0c36
                                 <th><t t-out="this.labelCompany"/></th>
                                 <th><t t-out="this.labelValue"/></th>
                                 <th class="text-center o_cd_col_status"><t t-out="this.labelStatus"/></th>
+||||||| e1d2464c323c77fb25dcea81f414992324f1d468
+                                <th><t t-esc="labelCompany"/></th>
+                                <th><t t-esc="labelValue"/></th>
+                                <th class="text-center o_cd_col_status"><t t-esc="labelStatus"/></th>
+=======
+                                <th><t t-esc="labelCompany"/></th>
+                                <t t-foreach="state.fields" t-as="field" t-key="field.field_name">
+                                    <th><t t-esc="isSingleField ? labelValue : field.field_string"/></th>
+                                </t>
+                                <th t-if="isSingleField" class="text-center o_cd_col_status"><t t-esc="labelStatus"/></th>
+>>>>>>> 1965a204c0bf71395ac3c429a1029bfa3ac80e47
                                 <th class="text-center o_cd_col_actions">Actions</th>
                             </tr>
                         </thead>
@@ -387,7 +489,13 @@
                             <t t-foreach="this.orderedRows" t-as="item" t-key="item.row.company_id">
                                 <t t-set="row" t-value="item.row"/>
                                 <t t-set="depth" t-value="item.depth"/>
+<<<<<<< 5285d46b6952aa2d9680515ee2a76702a00d0c36
                                 <tr t-att-class="'o_cd_row o_cd_depth_' + depth + (this.isSpecificRow(row) ? ' o_cd_row_specific' : ' o_cd_row_default')">
+||||||| e1d2464c323c77fb25dcea81f414992324f1d468
+                                <tr t-att-class="'o_cd_row o_cd_depth_' + depth + (isSpecificRow(row) ? ' o_cd_row_specific' : ' o_cd_row_default')">
+=======
+                                <tr t-att-class="getRowClass(row, depth)">
+>>>>>>> 1965a204c0bf71395ac3c429a1029bfa3ac80e47
 
                                     <!-- Columna 1: nombre de la compañía con indentación -->
                                     <td class="o_cd_company_cell">
@@ -402,6 +510,7 @@
                                         </div>
                                     </td>
 
+<<<<<<< 5285d46b6952aa2d9680515ee2a76702a00d0c36
                                     <!-- Columna 2: input de valor según tipo de campo -->
                                     <td>
                                         <!-- Many2One -->
@@ -415,9 +524,46 @@
                                                     placeholder="this.getRowPlaceholder(row)"
                                                     class="'o_input w-100'"
                                                 />
+||||||| e1d2464c323c77fb25dcea81f414992324f1d468
+                                    <!-- Columna 2: input de valor según tipo de campo -->
+                                    <td>
+                                        <!-- Many2One -->
+                                        <t t-if="state.fieldType === 'many2one'">
+                                            <div t-att-class="{ 'o_cd_fallback': !isSpecificRow(row) }">
+                                                <AutoComplete
+                                                    t-key="getAutoCompleteKey(row)"
+                                                    value="getDisplayValue(row)"
+                                                    sources="getAutoCompleteSources(row)"
+                                                    onChange.bind="(info) => this.onAutoCompleteChange(row, info)"
+                                                    placeholder="getRowPlaceholder(row)"
+                                                    class="'o_input w-100'"
+                                                />
+=======
+                                    <!-- Una columna por campo. Con varias, el reset
+                                         vive en su celda: no hay una sola acción
+                                         de fila que sirva para todas. -->
+                                    <t t-foreach="state.fields" t-as="field" t-key="field.field_name">
+                                        <td>
+                                            <div class="d-flex align-items-center gap-1">
+                                                <div class="flex-grow-1">
+                                                    <t t-call="base_company_dependent.CompanyDependentValueCell"/>
+                                                </div>
+                                                <button
+                                                    t-if="!isSingleField &amp;&amp; field.can_reset !== false"
+                                                    type="button"
+                                                    class="btn btn-sm btn-outline-danger"
+                                                    t-att-disabled="!isSpecificRow(field, row)"
+                                                    t-att-title="resetButtonTitle"
+                                                    t-on-click="() => this.onResetRow(field, row)"
+                                                >
+                                                    <i class="fa fa-undo"/>
+                                                </button>
+>>>>>>> 1965a204c0bf71395ac3c429a1029bfa3ac80e47
                                             </div>
-                                        </t>
+                                        </td>
+                                    </t>
 
+<<<<<<< 5285d46b6952aa2d9680515ee2a76702a00d0c36
                                         <!-- Selection -->
                                         <t t-elif="this.state.fieldType === 'selection'">
                                             <select
@@ -493,6 +639,88 @@
                                     <!-- Columna 3: badge de estado -->
                                     <td class="text-center o_cd_col_status">
                                         <t t-if="this.isSpecificRow(row)">
+||||||| e1d2464c323c77fb25dcea81f414992324f1d468
+                                        <!-- Selection -->
+                                        <t t-elif="state.fieldType === 'selection'">
+                                            <select
+                                                t-att-class="'o_input w-100' + (!isSpecificRow(row) ? ' text-muted' : '')"
+                                                t-on-change="(ev) => this.onSelectionChange(row, ev)"
+                                            >
+                                                <option value="" t-att-selected="_getEffectiveRow(row).value_id === null || _getEffectiveRow(row).value_id === undefined">—</option>
+                                                <t t-foreach="state.selectionOptions" t-as="opt" t-key="opt[0]">
+                                                    <option
+                                                        t-att-value="opt[0] === false ? '__false__' : opt[0]"
+                                                        t-att-selected="_getEffectiveRow(row).value_id === opt[0]"
+                                                    >
+                                                        <t t-esc="opt[1]"/>
+                                                    </option>
+                                                </t>
+                                            </select>
+                                        </t>
+
+                                        <!-- Float / Integer / Monetary -->
+                                        <t t-elif="state.fieldType === 'float' || state.fieldType === 'integer' || state.fieldType === 'monetary'">
+                                            <input
+                                                type="number"
+                                                t-att-class="'o_input w-100' + (!isSpecificRow(row) ? ' text-muted' : '')"
+                                                t-att-value="getDisplayValue(row)"
+                                                t-att-step="state.fieldType === 'integer' ? '1' : 'any'"
+                                                t-on-change="(ev) => this.onScalarChange(row, ev)"
+                                            />
+                                        </t>
+
+                                        <!-- Boolean -->
+                                        <t t-elif="state.fieldType === 'boolean'">
+                                            <div class="form-check form-switch d-flex justify-content-start ms-1">
+                                                <input
+                                                    class="form-check-input"
+                                                    type="checkbox"
+                                                    t-att-checked="_getEffectiveRow(row).value_id"
+                                                    t-on-change="(ev) => this.onBooleanChange(row, ev)"
+                                                />
+                                            </div>
+                                        </t>
+
+                                        <!-- Date -->
+                                        <t t-elif="state.fieldType === 'date'">
+                                            <input
+                                                type="date"
+                                                t-att-class="'o_input w-100' + (!isSpecificRow(row) ? ' text-muted' : '')"
+                                                t-att-value="getDisplayValue(row)"
+                                                t-on-change="(ev) => this.onScalarChange(row, ev)"
+                                            />
+                                        </t>
+
+                                        <!-- Datetime -->
+                                        <t t-elif="state.fieldType === 'datetime'">
+                                            <input
+                                                type="datetime-local"
+                                                t-att-class="'o_input w-100' + (!isSpecificRow(row) ? ' text-muted' : '')"
+                                                t-att-value="getDisplayValue(row)"
+                                                t-on-change="(ev) => this.onScalarChange(row, ev)"
+                                            />
+                                        </t>
+
+                                        <!-- Char / Text (fallback) -->
+                                        <t t-else="">
+                                            <input
+                                                type="text"
+                                                t-att-class="'o_input w-100' + (!isSpecificRow(row) ? ' text-muted' : '')"
+                                                t-att-value="getDisplayValue(row)"
+                                                t-on-change="(ev) => this.onScalarChange(row, ev)"
+                                            />
+                                        </t>
+                                    </td>
+
+                                    <!-- Columna 3: badge de estado -->
+                                    <td class="text-center o_cd_col_status">
+                                        <t t-if="isSpecificRow(row)">
+=======
+                                    <!-- Columna de estado: solo con un campo, donde
+                                         la fila entera es específica o por defecto -->
+                                    <td t-if="isSingleField" class="text-center o_cd_col_status">
+                                        <t t-if="isSpecificRow(state.fields[0], row)">
+>>>>>>> 1965a204c0bf71395ac3c429a1029bfa3ac80e47
                                             <span class="badge o_cd_badge_specific">
                                                 <i class="oi me-1" data-icon="lock"/><t t-out="this.labelSpecific"/>
                                             </span>
@@ -504,7 +732,7 @@
                                         </t>
                                     </td>
 
-                                    <!-- Columna 4: acciones (Copy + Reset) -->
+                                    <!-- Acciones de la fila (Copy + Reset con un campo) -->
                                     <td class="text-center o_cd_col_actions">
                                         <div class="d-flex gap-1 justify-content-center">
                                             <!-- Copy button: only visible when the company has children -->
@@ -520,11 +748,27 @@
 
                                             <!-- Botón Reset -->
                                             <button
+<<<<<<< 5285d46b6952aa2d9680515ee2a76702a00d0c36
+||||||| e1d2464c323c77fb25dcea81f414992324f1d468
+                                                t-if="state.canReset"
+=======
+                                                t-if="isSingleField &amp;&amp; state.fields[0].can_reset !== false"
+>>>>>>> 1965a204c0bf71395ac3c429a1029bfa3ac80e47
                                                 type="button"
                                                 class="btn btn-sm btn-outline-danger"
+<<<<<<< 5285d46b6952aa2d9680515ee2a76702a00d0c36
                                                 t-att-disabled="!this.isSpecificRow(row)"
                                                 t-att-title="this.resetButtonTitle"
                                                 t-on-click="() => this.onResetRow(row)"
+||||||| e1d2464c323c77fb25dcea81f414992324f1d468
+                                                t-att-disabled="!isSpecificRow(row)"
+                                                t-att-title="resetButtonTitle"
+                                                t-on-click="() => this.onResetRow(row)"
+=======
+                                                t-att-disabled="!isSpecificRow(state.fields[0], row)"
+                                                t-att-title="resetButtonTitle"
+                                                t-on-click="() => this.onResetRow(state.fields[0], row)"
+>>>>>>> 1965a204c0bf71395ac3c429a1029bfa3ac80e47
                                             >
                                                 <i class="oi" data-icon="undo"/>
                                             </button>
@@ -537,6 +781,7 @@
 
                     <!-- Nota aclaratoria -->
                     <div class="alert alert-info py-2 small mt-2">
+<<<<<<< 5285d46b6952aa2d9680515ee2a76702a00d0c36
                         <i class="oi me-1" data-icon="undo"/>
                         <strong><t t-out="this.footerNoteHtml.reset"/></strong>
                         <em><t t-out="this.footerNoteHtml.resetDesc"/></em>
@@ -544,6 +789,27 @@
                         <i class="oi me-1" data-icon="content_copy"/>
                         <strong><t t-out="this.footerNoteHtml.copy"/></strong>
                         <em><t t-out="this.footerNoteHtml.copyDesc"/></em>
+||||||| e1d2464c323c77fb25dcea81f414992324f1d468
+                        <t t-if="state.canReset">
+                            <i class="fa fa-undo me-1"/>
+                            <strong><t t-esc="footerNoteHtml.reset"/></strong>
+                            <em><t t-esc="footerNoteHtml.resetDesc"/></em>
+                            <br/>
+                        </t>
+                        <i class="fa fa-copy me-1"/>
+                        <strong><t t-esc="footerNoteHtml.copy"/></strong>
+                        <em><t t-esc="footerNoteHtml.copyDesc"/></em>
+=======
+                        <t t-if="anyCanReset">
+                            <i class="fa fa-undo me-1"/>
+                            <strong><t t-esc="footerNoteHtml.reset"/></strong>
+                            <em><t t-esc="footerNoteHtml.resetDesc"/></em>
+                            <br/>
+                        </t>
+                        <i class="fa fa-copy me-1"/>
+                        <strong><t t-esc="footerNoteHtml.copy"/></strong>
+                        <em><t t-esc="footerNoteHtml.copyDesc"/></em>
+>>>>>>> 1965a204c0bf71395ac3c429a1029bfa3ac80e47
                     </div>
                 </t>
             </div>
