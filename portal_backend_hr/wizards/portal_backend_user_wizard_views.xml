@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="portal_backend_user_wizard_view_form" model="ir.ui.view">
+        <field name="name">portal.backend.user.wizard.form</field>
+        <field name="model">portal.backend.user.wizard</field>
+        <field name="arch" type="xml">
+            <form>
+                <field name="employee_count" invisible="1"/>
+                <field name="to_create_count" invisible="1"/>
+                <group invisible="employee_count != 1">
+                    <field name="employee_id" readonly="1"/>
+                    <field name="login" readonly="1"/>
+                </group>
+                <field name="line_ids" invisible="employee_count == 1" readonly="1">
+                    <list create="0" delete="0" decoration-warning="skip_reason" decoration-success="not skip_reason">
+                        <field name="employee_id"/>
+                        <field name="login"/>
+                        <field name="skip_reason" column_invisible="1"/>
+                        <field name="result" string="Result"/>
+                    </list>
+                </field>
+                <group string="Accesses">
+                    <field name="group_ids" widget="many2many_checkboxes" nolabel="1" colspan="2"/>
+                </group>
+                <div class="alert alert-info" role="alert">
+                    An external user (Portal Backend), not an internal one, is created for each employee, linked to
+                    the employee and its work contact. The portal invitation is sent to the work email.
+                </div>
+                <footer>
+                    <button name="action_create_users" type="object" string="Create User" class="btn-primary"
+                            data-hotkey="q" invisible="employee_count != 1"/>
+                    <button name="action_create_users" type="object" string="Create Users" class="btn-primary"
+                            data-hotkey="q" invisible="employee_count == 1"/>
+                    <button string="Discard" special="cancel" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_hr_employee_create_portal_backend_users" model="ir.actions.server">
+        <field name="name">Create Portal Backend User</field>
+        <field name="model_id" ref="hr.model_hr_employee"/>
+        <field name="binding_model_id" ref="hr.model_hr_employee"/>
+        <field name="binding_view_types">list,form</field>
+        <field name="group_ids" eval="[Command.link(ref('base.group_erp_manager'))]"/>
+        <field name="state">code</field>
+        <field name="code">
+if records:
+    action = records.action_create_portal_backend_users()
+        </field>
+    </record>
+</odoo>
