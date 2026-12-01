@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.portal_backend_hr</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="hr.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <block name="employees_setting_container" position="inside">
+                <setting id="portal_backend_default_groups_setting" string="Portal Backend Users"
+                         company_dependent="1"
+                         help="Accesses given to the Portal Backend users created from an employee.">
+                    <field name="portal_backend_default_group_ids" widget="many2many_checkboxes"/>
+                </setting>
+            </block>
+        </field>
+    </record>
+</odoo>
