@@ -27,10 +27,11 @@
 
             <!-- Agregar selector completo debajo para búsqueda adicional -->
             <xpath expr="//field[@name='activity_type_id'][@widget='selection_badge_icons']" position="after">
-                <div class="o_row mt-2" style="max-width: 400px;">
+                <div class="mt-2 mb-3 w-100" colspan="2">
                     <small class="text-muted">¿No encontrás el tipo que buscas?</small>
-                    <field name="activity_type_id"
+                    <field name="activity_type_search_id"
                            widget="many2one"
+                           class="w-100"
                            placeholder="Buscar otro tipo de actividad..."
                            options="{'no_create': True, 'no_open': True}"
                            nolabel="1"/>
