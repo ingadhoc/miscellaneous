@@ -224,6 +224,19 @@ class BaseCompanyDependent(models.AbstractModel):
     # Lectura ORM (sin JSONB)
     # ------------------------------------------------------------------
 
+    def _get_company_value_warning(self, field, record, company):
+        """Hook: message telling that a value set for ``company`` will be ignored there.
+
+        The base module knows nothing about why a value would not apply: bridge
+        modules override this to look at the settings of each company. Returning
+        a falsy value means the cell has nothing to warn about.
+
+        ``record`` is the target record in ORM mode and an empty recordset of
+        the model in JSONB mode, so an override that needs the record must
+        check it is not empty.
+        """
+        return None
+
     def _build_row_data_orm(self, field, record, company):  # noqa: C901
         """Construye el dict de una fila usando lectura ORM pura (with_company).
 
@@ -336,6 +349,7 @@ class BaseCompanyDependent(models.AbstractModel):
             "fallback_value_id": fallback_value_id,
             "fallback_display_value": fallback_display_value,
             "domain": row_domain,
+            "warning": self._get_company_value_warning(field, record, company),
         }
         if selection_options is not None:
             row["selection_options"] = selection_options
@@ -673,6 +687,7 @@ class BaseCompanyDependent(models.AbstractModel):
             "fallback_value_id": fallback_value_id,
             "fallback_display_value": fallback_display_value,
             "domain": row_domain,
+            "warning": self._get_company_value_warning(field, model_obj, company),
         }
         if selection_options is not None:
             row["selection_options"] = selection_options
