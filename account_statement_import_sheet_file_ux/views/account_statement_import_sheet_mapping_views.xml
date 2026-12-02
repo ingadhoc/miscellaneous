@@ -31,10 +31,9 @@ action = mapping.action_preview_mapping() if mapping else {
     <record id="account_statement_import_sheet_mapping_form" model="ir.ui.view">
         <field name="name">account.statement.import.sheet.mapping.form.ux</field>
         <field name="model">account.statement.import.sheet.mapping</field>
-        <!-- the base module has the ids of the form and the list swapped -->
         <field
             name="inherit_id"
-            ref="account_statement_import_sheet_file.account_statement_import_sheet_mapping_tree"
+            ref="account_statement_import_sheet_file.account_statement_import_sheet_mapping_form"
         />
         <field name="arch" type="xml">
             <xpath expr="//sheet" position="before">
