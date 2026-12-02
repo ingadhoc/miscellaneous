@@ -511,6 +511,12 @@
                                                 <div class="flex-grow-1">
                                                     <t t-call="base_company_dependent.CompanyDependentValueCell"/>
                                                 </div>
+                                                <i
+                                                    t-if="this.getCellWarning(field, row)"
+                                                    class="oi text-warning o_cd_warning_icon"
+                                                    data-icon="warning"
+                                                    t-att-title="this.getCellWarning(field, row)"
+                                                />
                                                 <button
                                                     t-if="!this.isSingleField &amp;&amp; field.can_reset !== false"
                                                     type="button"
@@ -571,6 +577,16 @@
                             </t>
                         </tbody>
                     </table>
+
+                    <!-- Compañías que van a ignorar el valor -->
+                    <div t-if="this.allWarnings.length" class="alert alert-warning py-2 small mt-2">
+                        <t t-foreach="this.allWarnings" t-as="warning" t-key="warning_index">
+                            <div>
+                                <i class="oi me-1" data-icon="warning"/>
+                                <t t-out="warning"/>
+                            </div>
+                        </t>
+                    </div>
 
                     <!-- Nota aclaratoria -->
                     <div class="alert alert-info py-2 small mt-2">
