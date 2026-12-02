@@ -9,7 +9,7 @@ from datetime import timedelta
 import psycopg2
 from markupsafe import Markup, escape
 from odoo import _, api, fields, models, tools
-from odoo.exceptions import UserError
+from odoo.exceptions import UserError, ValidationError
 from odoo.service.model import PG_CONCURRENCY_EXCEPTIONS_TO_RETRY
 from odoo.tools import SQL
 
@@ -138,6 +138,12 @@ class BgJob(models.Model):
 
     # Partial index for the queue read by _get_next_job and _has_eligible_jobs
     _queue_idx = models.Index("(priority, create_date, id) WHERE state = 'enqueued'")
+
+    @api.constrains("next_job_id")
+    def _check_next_job_id(self):
+        for job in self.sudo().filtered("next_job_id"):
+            if job.next_job_id.create_uid != job.create_uid:
+                raise ValidationError(_("The next job must belong to the same user"))
 
     @api.depends("start_time", "end_time")
     def _compute_duration(self):

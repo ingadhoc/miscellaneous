@@ -31,6 +31,7 @@
     ],
     "data": [
         "security/ir.model.access.csv",
+        "security/ir_rule.xml",
         "views/bg_job_views.xml",
         "data/ir_cron_data.xml",
     ],

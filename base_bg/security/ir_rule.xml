@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="bg_job_rule_user" model="ir.rule">
+        <field name="name">Background jobs: own jobs</field>
+        <field name="model_id" ref="model_bg_job"/>
+        <field name="domain_force">[('create_uid', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+    </record>
+
+    <record id="bg_job_rule_system" model="ir.rule">
+        <field name="name">Background jobs: all jobs</field>
+        <field name="model_id" ref="model_bg_job"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('base.group_system'))]"/>
+    </record>
+</odoo>
