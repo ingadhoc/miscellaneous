@@ -29,7 +29,7 @@ Configuration
 
 To configure this module:
 
-1. Activate the developer mode and go to **Settings > Technical > Reporting > PrintNode > Add PrintNode**
+1. As an administrator, go to **Settings > PrintNode > Add PrintNode** (no developer mode needed)
 2. Enter a name for your PrintNode account
 3. Enter your PrintNode API Key
 4. Click **Add** to create the PrintNode account and automatically import your printers
