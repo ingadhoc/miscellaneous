@@ -11,8 +11,8 @@ from markupsafe import Markup
 from odoo import fields, tools
 from odoo.addons.base_bg.models.base_bg import BaseBg
 from odoo.addons.base_bg.models.bg_job import MAX_ACQUIRE_RETRIES, ORPHAN_SWEEP_GRACE
-from odoo.exceptions import AccessError, UserError
-from odoo.tests.common import TransactionCase
+from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.tests.common import TransactionCase, new_test_user
 
 
 class TestBgJob(TransactionCase):
@@ -1130,3 +1130,14 @@ class TestBgJob(TransactionCase):
             job._handle_job_error(UserError("Select a company"))
 
         self.assertIsNone(log_warning.call_args.kwargs["exc_info"])
+
+    def test_job_only_chains_to_a_job_of_the_same_user(self):
+        """A job cannot be chained to a job created by another user."""
+        user = new_test_user(self.env, login="bg_job_chain_user", groups="base.group_user")
+        admin_job = self._create_job(name="Admin Job")
+        own_job = self.BgJob.with_user(user).create(
+            {"name": "Own Job", "model": "res.partner", "method": "exists", "batch_key": str(uuid4())}
+        )
+
+        with self.assertRaises(ValidationError):
+            own_job.with_user(user).next_job_id = admin_job
