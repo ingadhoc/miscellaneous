@@ -6,21 +6,13 @@ from odoo import api, fields, models
 
 
 class MailActivitySchedule(models.TransientModel):
-    _inherit = "mail.activity.schedule"
+    _name = "mail.activity.schedule"
+    _inherit = ["mail.activity.schedule", "mail.activity.type.search.mixin"]
 
     quick_activity_ids = fields.Many2many(
         "mail.activity.type",
         compute="_compute_quick_activity_ids",
         help="IDs de los tipos de actividad más frecuentes para mostrar como badges.",
-    )
-    activity_type_search_id = fields.Many2one(
-        "mail.activity.type",
-        string="Search Activity Type",
-        compute="_compute_activity_type_search_id",
-        readonly=False,
-        domain="['|', ('res_model', '=', False), ('res_model', '=', res_model)]",
-        help="Search box for any activity type. It always starts empty, so typing is not "
-        "appended to the name of the current type.",
     )
 
     @api.depends("activity_type_id", "res_model")
@@ -33,12 +25,3 @@ class MailActivitySchedule(models.TransientModel):
         for record in self:
             quick_types = ActivityType._get_quick_activity_types(record.res_model)
             record.quick_activity_ids = quick_types | record.activity_type_id
-
-    def _compute_activity_type_search_id(self):
-        self.activity_type_search_id = False
-
-    @api.onchange("activity_type_search_id")
-    def _onchange_activity_type_search_id(self):
-        if self.activity_type_search_id:
-            self.activity_type_id = self.activity_type_search_id
-            self.activity_type_search_id = False
