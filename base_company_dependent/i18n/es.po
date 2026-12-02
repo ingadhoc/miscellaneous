@@ -328,6 +328,32 @@ msgstr ""
 "anterior."
 
 #. module: base_company_dependent
+#. odoo-python
+#: code:addons/base_company_dependent/models/base_company_dependent.py:0
+msgid "The record to edit no longer exists."
+msgstr "El registro a editar ya no existe."
+
+#. module: base_company_dependent
+#. odoo-javascript
+#: code:addons/base_company_dependent/static/src/company_dependent_button.js:0
+msgid ""
+"These values are company-specific. Switch company to see or edit values for "
+"other companies."
+msgstr ""
+"Estos valores son específicos de cada compañía. Cambie de compañía para ver "
+"o editar los valores de otras compañías."
+
+#. module: base_company_dependent
+#. odoo-python
+#: code:addons/base_company_dependent/models/base_company_dependent.py:0
+msgid ""
+"This value cannot be managed per company from here. Switch company to edit "
+"it."
+msgstr ""
+"Este valor no se puede gestionar por compañía desde aquí. Cambie de "
+"compañía para editarlo."
+
+#. module: base_company_dependent
 #. odoo-javascript
 #: code:addons/base_company_dependent/static/src/company_dependent_dialog.js:0
 msgid "Value"
@@ -338,6 +364,20 @@ msgstr "Valor"
 #: code:addons/base_company_dependent/static/src/company_dependent_dialog.js:0
 msgid "Values saved successfully."
 msgstr "Valores guardados correctamente."
+
+#. module: base_company_dependent
+#. odoo-javascript
+#: code:addons/base_company_dependent/static/src/settings_patch.xml:0
+msgid "Values set here are company-specific."
+msgstr "Los valores configurados aquí son específicos de cada compañía."
+
+#. module: base_company_dependent
+#. odoo-javascript
+#: code:addons/base_company_dependent/static/src/company_dependent_button.js:0
+msgid "Values set here are company-specific. Click to manage."
+msgstr ""
+"Los valores configurados aquí son específicos de cada compañía. Haga clic "
+"para gestionarlos."
 
 #. module: base_company_dependent
 #. odoo-javascript
