@@ -191,6 +191,27 @@ class TestBaseCompanyDependent(TransactionCase):
         self.assertTrue(values_by_company[self.company_1.id]["is_specific"])
         self.assertFalse(values_by_company[self.company_2.id]["is_specific"])
 
+    def test_rows_carry_no_warning_by_default(self):
+        """The base module has no reason to warn: the key travels empty so the
+        dialog can rely on it, and a bridge module fills it in."""
+        result = self.helper.get_company_dependent_values("res.partner", self.partner.id, "barcode")
+        for row in result["values"]:
+            self.assertIn("warning", row)
+            self.assertFalse(row["warning"])
+
+    def test_rows_carry_the_warning_of_the_hook(self):
+        """What the hook returns for a company reaches that company's row."""
+        helper = self.helper
+
+        def _warning(field, record, company):
+            return "no va" if company == self.company_2 else None
+
+        self.patch(type(helper), "_get_company_value_warning", lambda s, f, r, c: _warning(f, r, c))
+        result = helper.get_company_dependent_values("res.partner", self.partner.id, "barcode")
+        warnings = {row["company_id"]: row["warning"] for row in result["values"]}
+        self.assertFalse(warnings[self.company_1.id])
+        self.assertEqual(warnings[self.company_2.id], "no va")
+
     def test_get_company_dependent_values_non_cd_field_raises(self):
         """Pedir valores de un campo no company_dependent lanza ValueError."""
         with self.assertRaises(ValueError):
