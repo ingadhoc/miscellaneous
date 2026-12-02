@@ -29,6 +29,7 @@
                     required="this.props.record._isRequired(this.props.name)"
                     record="this.props.record"
                     isSpecific="this._cdState.isSpecific"
+                    mode="this.cdMode"
                     onSaved="() => this._loadCDMeta()"
                 />
             </div>
@@ -85,6 +86,7 @@
                     required="this.props.record._isRequired(this.props.name)"
                     record="this.props.record"
                     isSpecific="this._cdState.isSpecific"
+                    mode="this.cdMode"
                     onSaved="() => this._loadCDMeta()"
                 />
             </div>
@@ -145,6 +147,7 @@
                     required="this.props.record._isRequired(this.props.name)"
                     record="this.props.record"
                     isSpecific="this._cdState.isSpecific"
+                    mode="this.cdMode"
                     onSaved="() => this._loadCDMeta()"
                 />
             </div>
@@ -192,6 +195,7 @@
                     required="this.props.record._isRequired(this.props.name)"
                     record="this.props.record"
                     isSpecific="this._cdState.isSpecific"
+                    mode="this.cdMode"
                     onSaved="() => this._loadCDMeta()"
                 />
             </div>
@@ -236,6 +240,7 @@
                     required="this.props.record._isRequired(this.props.name)"
                     record="this.props.record"
                     isSpecific="this._cdState.isSpecific"
+                    mode="this.cdMode"
                     onSaved="() => this._loadCDMeta()"
                 />
             </div>
@@ -273,6 +278,7 @@
                     required="this.props.record._isRequired(this.props.name)"
                     record="this.props.record"
                     isSpecific="this._cdState.isSpecific"
+                    mode="this.cdMode"
                     onSaved="() => this._loadCDMeta()"
                 />
             </div>
@@ -305,6 +311,7 @@
                 required="this.props.record._isRequired(this.props.name)"
                 record="this.props.record"
                 isSpecific="this._cdState.isSpecific"
+                mode="this.cdMode"
                 onSaved="() => this._loadCDMeta()"
             />
         </xpath>
@@ -333,6 +340,7 @@
                 required="this.props.record._isRequired(this.props.name)"
                 record="this.props.record"
                 isSpecific="this._cdState.isSpecific"
+                mode="this.cdMode"
                 onSaved="() => this._loadCDMeta()"
             />
         </div>
@@ -520,6 +528,7 @@
 
                                             <!-- Botón Reset -->
                                             <button
+                                                t-if="this.state.canReset"
                                                 type="button"
                                                 class="btn btn-sm btn-outline-danger"
                                                 t-att-disabled="!this.isSpecificRow(row)"
@@ -537,10 +546,12 @@
 
                     <!-- Nota aclaratoria -->
                     <div class="alert alert-info py-2 small mt-2">
-                        <i class="oi me-1" data-icon="undo"/>
-                        <strong><t t-out="this.footerNoteHtml.reset"/></strong>
-                        <em><t t-out="this.footerNoteHtml.resetDesc"/></em>
-                        <span class="mx-2 text-muted">·</span>
+                        <t t-if="this.state.canReset">
+                            <i class="oi me-1" data-icon="undo"/>
+                            <strong><t t-out="this.footerNoteHtml.reset"/></strong>
+                            <em><t t-out="this.footerNoteHtml.resetDesc"/></em>
+                            <br/>
+                        </t>
                         <i class="oi me-1" data-icon="content_copy"/>
                         <strong><t t-out="this.footerNoteHtml.copy"/></strong>
                         <em><t t-out="this.footerNoteHtml.copyDesc"/></em>

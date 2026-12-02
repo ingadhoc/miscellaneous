@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- Replace the static building icon with an interactive CompanyDependentButton.
+         Target SearchableSetting (the primary copy used in res.config.settings views)
+         because extensions on web.Setting don't propagate to primary copies from
+         earlier-loaded modules due to OWL's block-ordering filter. -->
+    <t t-inherit="web.SearchableSetting" t-inherit-mode="extension">
+        <xpath expr="//t[@t-if='this.displayCompanyDependentIcon']" position="replace">
+            <t t-if="this.displayCompanyDependentButton">
+                <CompanyDependentButton
+                    fieldName="this.cdFieldName"
+                    fieldString="this.cdFieldString"
+                    required="this.cdFieldRequired"
+                    record="this.props.record"
+                    mode="'orm'"
+                />
+            </t>
+            <t t-elif="this.displayCompanyDependentIcon">
+                <span class="oi oi-lg" data-icon="business" title="Values set here are company-specific."/>
+            </t>
+        </xpath>
+    </t>
+
+</templates>
