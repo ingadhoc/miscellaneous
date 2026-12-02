@@ -9,8 +9,8 @@ from uuid import uuid4
 import psycopg2
 from odoo import fields, tools
 from odoo.addons.base_bg.models.base_bg import BaseBg
-from odoo.exceptions import UserError
-from odoo.tests.common import TransactionCase
+from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.tests.common import TransactionCase, new_test_user
 
 
 class TestBgJob(TransactionCase):
@@ -445,3 +445,19 @@ class TestBgJob(TransactionCase):
         self.assertCountEqual(jobs.mapped("state"), ["done", "enqueued"])
         # One trigger from finish() and one from the runner, since a job is still enqueued.
         self.assertEqual(mock_trigger.call_count, 2)
+
+    def test_internal_user_cannot_touch_other_users_jobs(self):
+        """An internal user only sees and changes the jobs they created."""
+        user = new_test_user(self.env, login="bg_job_internal", groups="base.group_user")
+        admin_job = self._create_job(name="Admin Job")
+        own_job = self.BgJob.with_user(user).create(
+            {"name": "Own Job", "model": "res.partner", "method": "exists", "batch_key": str(uuid4())}
+        )
+
+        self.assertEqual(self.BgJob.with_user(user).search([("id", "in", (admin_job | own_job).ids)]), own_job)
+        with self.assertRaises(AccessError):
+            admin_job.with_user(user).write({"method": "unlink"})
+        with self.assertRaises(AccessError):
+            admin_job.with_user(user).finish()
+        with self.assertRaises(ValidationError):
+            own_job.with_user(user).next_job_id = admin_job

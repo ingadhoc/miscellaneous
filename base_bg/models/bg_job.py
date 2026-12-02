@@ -7,7 +7,7 @@ from datetime import timedelta
 
 from markupsafe import Markup
 from odoo import _, api, fields, models, tools
-from odoo.exceptions import UserError
+from odoo.exceptions import UserError, ValidationError
 
 _logger = logging.getLogger(__name__)
 
@@ -104,6 +104,12 @@ class BgJob(models.Model):
         readonly=True,
         help="Next job in the batch sequence",
     )
+
+    @api.constrains("next_job_id")
+    def _check_next_job_id(self):
+        for job in self.sudo().filtered("next_job_id"):
+            if job.next_job_id.create_uid != job.create_uid:
+                raise ValidationError(_("The next job must belong to the same user"))
 
     @api.depends("start_time", "end_time")
     def _compute_duration(self):
