@@ -1,7 +1,8 @@
 /** @odoo-module **/
 
-import { Component, types, useProps } from "@odoo/owl";
+import { Component, types, usePlugin, useProps } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
+import { NotificationPlugin } from "@web/core/notifications/notification_plugin";
 import { useOwnedDialogs } from "@web/core/utils/hooks";
 import { CompanyDependentDialog } from "./company_dependent_dialog";
 
@@ -15,26 +16,33 @@ import { CompanyDependentDialog } from "./company_dependent_dialog";
  * Props:
  *   - fieldName  {string}       : nombre técnico del campo.
  *   - record     {Record}       : instancia del record del formulario.
- *   - isSpecific {boolean|null} : null = cargando, true = específico, false = fallback.
+ *   - isSpecific {boolean|null|undefined} : null = cargando, true = específico,
+ *                                 false = fallback, undefined = no aplica (ajustes).
  *   - onSaved    {Function}     : callback llamado tras guardar en el diálogo
  *                                 (el padre recarga el record y refresca cdState).
  */
 export class CompanyDependentButton extends Component {
     static template = "base_company_dependent.CompanyDependentButton";
     props = useProps({
-        fieldName: types.string(),
+        fieldName: types.string().optional(),
         fieldString: types.string(),
         required: types.boolean(),
         record: types.object(),
-        isSpecific: types.or([types.literal(null), types.boolean()]),
+        // Left undefined where no specific/default state applies (settings).
+        isSpecific: types.or([types.literal(null), types.boolean()]).optional(),
         onSaved: types.function().optional(),
+        mode: types.or([types.literal(null), types.string()]).optional(),
     });
 
     setup() {
         this.addDialog = useOwnedDialogs();
+        this.notification = usePlugin(NotificationPlugin);
     }
 
     get title() {
+        if (this.props.isSpecific === undefined) {
+            return _t("Values set here are company-specific. Click to manage.");
+        }
         if (this.props.isSpecific === null) {
             return _t("Loading company information…");
         }
@@ -44,6 +52,13 @@ export class CompanyDependentButton extends Component {
     }
 
     async onClick() {
+        if (!this.props.fieldName) {
+            this.notification.add(
+                _t("These values are company-specific. Switch company to see or edit values for other companies."),
+                { type: "info" },
+            );
+            return;
+        }
         // Cerrar cualquier AutoComplete/dropdown abierto en el formulario antes
         // de guardar, para evitar que el dropdown del campo aparezca detrás del diálogo.
         if (document.activeElement && document.activeElement !== document.body) {
@@ -61,6 +76,7 @@ export class CompanyDependentButton extends Component {
             required: this.props.required,
             resId,
             resModel,
+            mode: this.props.mode || null,
             onSaved: async () => {
                 await this.props.record.load();
                 if (this.props.onSaved) {

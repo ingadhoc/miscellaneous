@@ -319,3 +319,21 @@ test("subclass that copied components before the patch still renders", async () 
     expect(".o_field_widget[name=cd_product_id] .o_cd_btn").toHaveCount(1);
     expect.verifySteps(["meta partner 1"]);
 });
+
+test.tags("desktop");
+test("company_dependent_mode option opts a regular field into the orm dialog", async () => {
+    mockMeta(false);
+    onRpc("base.company.dependent", "get_company_dependent_values", ({ args, kwargs }) => {
+        expect.step(`values ${args[2]} ${kwargs.mode}`);
+        return { values: [], field_type: "char", comodel_name: null, selection_options: [] };
+    });
+    await mountView({
+        resModel: "partner",
+        resId: 1,
+        type: "form",
+        arch: `<form><field name="name" options="{'company_dependent_mode': 'orm'}"/></form>`,
+    });
+    expect(".o_field_widget[name=name] .o_cd_btn").toHaveCount(1);
+    await contains(".o_cd_btn").click();
+    expect.verifySteps(["meta partner 1", "values name orm"]);
+});
