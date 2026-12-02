@@ -46,6 +46,11 @@ msgid "Activity Type"
 msgstr ""
 
 #. module: base_ux
+#: model:ir.model,name:base_ux.model_mail_activity_type_search_mixin
+msgid "Activity Type Search Box"
+msgstr ""
+
+#. module: base_ux
 #: model:ir.model,name:base_ux.model_mail_activity_schedule
 msgid "Activity schedule plan Wizard"
 msgstr ""
@@ -151,6 +156,22 @@ msgstr ""
 #. module: base_ux
 #: model_terms:ir.ui.view,arch_db:base_ux.view_window_action_form
 msgid "Remove the contextual action related this action"
+msgstr ""
+
+#. module: base_ux
+#: model:ir.model.fields,field_description:base_ux.field_mail_activity__activity_type_search_id
+#: model:ir.model.fields,field_description:base_ux.field_mail_activity_schedule__activity_type_search_id
+#: model:ir.model.fields,field_description:base_ux.field_mail_activity_type_search_mixin__activity_type_search_id
+msgid "Search Activity Type"
+msgstr ""
+
+#. module: base_ux
+#: model:ir.model.fields,help:base_ux.field_mail_activity__activity_type_search_id
+#: model:ir.model.fields,help:base_ux.field_mail_activity_schedule__activity_type_search_id
+#: model:ir.model.fields,help:base_ux.field_mail_activity_type_search_mixin__activity_type_search_id
+msgid ""
+"Search box for any activity type. It always starts empty, so typing is not "
+"appended to the name of the current type."
 msgstr ""
 
 #. module: base_ux
