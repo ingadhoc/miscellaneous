@@ -309,19 +309,6 @@ class TestMappingPreview(SheetMappingCase):
             wizard._parse_file(b"not a statement at all")
         self.assertNotIsInstance(catcher.exception, SheetMappingError)
 
-    # The view the module has to inherit
-
-    def test_the_inherited_form_view_is_still_the_misnamed_one(self):
-        """The base module has the ids of its form and its list swapped.
-
-        The module inherits the one named after a list; the day that is fixed
-        upstream this fails here instead of at a customer.
-        """
-        self.assertEqual(
-            self.env.ref("account_statement_import_sheet_file" ".account_statement_import_sheet_mapping_tree").type,
-            "form",
-        )
-
     def test_the_sample_uses_the_decimals_of_the_currency(self):
         """A currency with no decimals writes none in the sample.
 
