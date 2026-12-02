@@ -78,7 +78,7 @@
     <menuitem
         id="menu_printnode"
         name="PrintNode"
-        parent="base.reporting_menuitem"
+        parent="base.menu_administration"
         groups="base.group_system"
         sequence="50"/>
 

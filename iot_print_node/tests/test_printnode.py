@@ -213,3 +213,13 @@ class TestPrintnode(TransactionCase):
         account = self.env["printnode.account"].browse(action["res_id"])
         self.assertEqual(account.name, "Warehouse")
         self.assertEqual(account.printer_ids.printnode_identifier, "9")
+
+    def test_settings_menu_only_for_admins_without_debug(self):
+        Menu = self.env["ir.ui.menu"]
+        menus = self.env.ref("iot_print_node.menu_printnode") | self.env.ref(
+            "iot_print_node.menu_add_printnode_account"
+        )
+        admin = new_test_user(self.env, login="printnode_admin", groups="base.group_system")
+        user = new_test_user(self.env, login="printnode_internal", groups="base.group_user")
+        self.assertTrue(set(menus.ids) <= Menu.with_user(admin)._visible_menu_ids(debug=False))
+        self.assertFalse(set(menus.ids) & Menu.with_user(user)._visible_menu_ids(debug=False))
