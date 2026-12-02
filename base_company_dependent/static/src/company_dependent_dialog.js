@@ -278,6 +278,41 @@ export class CompanyDependentDialog extends Component {
         return Boolean(this._getEffectiveRow(field, row).is_specific);
     }
 
+    /**
+     * Advertencia del backend para esa celda: el valor se puede guardar, pero
+     * la compañía lo va a ignorar (por ejemplo, un límite de crédito en una
+     * compañía que tiene los límites desactivados).
+     */
+    getCellWarning(field, row) {
+        return this._cellData(field, row).warning || "";
+    }
+
+    /** Todas las advertencias distintas de la tabla, para el aviso al pie. */
+    get allWarnings() {
+        const messages = new Set();
+        for (const field of this.state.fields) {
+            for (const row of this.state.rows) {
+                const warning = this.getCellWarning(field, row);
+                if (warning) messages.add(warning);
+            }
+        }
+        return [...messages];
+    }
+
+    /** Las advertencias distintas de las celdas que se están por guardar. */
+    get pendingWarnings() {
+        const messages = new Set();
+        for (const field of this.state.fields) {
+            for (const row of this.state.rows) {
+                const change = this._getChange(field, row);
+                if (!change || change.is_reset) continue;
+                const warning = this.getCellWarning(field, row);
+                if (warning) messages.add(warning);
+            }
+        }
+        return [...messages];
+    }
+
     getDisplayValue(field, row) {
         return this._getEffectiveRow(field, row).display_value || "";
     }
@@ -540,6 +575,8 @@ export class CompanyDependentDialog extends Component {
     }
 
     async onSave() {
+        // Se lee antes de guardar: _saveChanges limpia los cambios pendientes.
+        const warnings = this.pendingWarnings;
         const result = await this._saveChanges();
         const skipped = result.skipped || [];
 
@@ -566,10 +603,17 @@ export class CompanyDependentDialog extends Component {
             return;
         }
 
-        this.notification.add(
-            _t("Values saved successfully."),
-            { type: "success" },
-        );
+        if (warnings.length) {
+            this.notification.add(
+                _t("Values saved. %s", warnings.join(" ")),
+                { type: "warning", sticky: true },
+            );
+        } else {
+            this.notification.add(
+                _t("Values saved successfully."),
+                { type: "success" },
+            );
+        }
 
         await this.props.onSaved();
         this.props.close();
