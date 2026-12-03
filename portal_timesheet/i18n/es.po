@@ -91,6 +91,21 @@ msgid ""
 msgstr ""
 
 #. module: portal_timesheet
+#. odoo-python
+#: code:addons/portal_timesheet/models/res_users.py:0
+msgid ""
+"A portal user cannot approve timesheets. Set another timesheet approver on: "
+"%(employees)s"
+msgstr ""
+"Un usuario portal no puede aprobar hojas de horas. Asigne otro aprobador "
+"de hojas de horas a: %(employees)s"
+
+#. module: portal_timesheet
+#: model:ir.model,name:portal_timesheet.model_res_groups
+msgid "Access Groups"
+msgstr "Grupos de acceso"
+
+#. module: portal_timesheet
 #: model:res.groups.privilege,name:portal_timesheet.privilege_portal_advanced_timesheet
 msgid "Advanced Timesheet"
 msgstr "Hoja de horas avanzada"
@@ -122,6 +137,11 @@ msgstr "Línea analítica"
 #: model:ir.model.fields,field_description:portal_timesheet.field_res_users__display_name
 msgid "Display Name"
 msgstr "Mostrar nombre"
+
+#. module: portal_timesheet
+#: model:ir.model,name:portal_timesheet.model_hr_employee
+msgid "Employee"
+msgstr "Empleado"
 
 #. module: portal_timesheet
 #: model:ir.model,name:portal_timesheet.model_ir_http
