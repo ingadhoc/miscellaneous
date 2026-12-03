@@ -32,6 +32,21 @@ msgstr ""
 "libre, días por enfermedad y el estado de aprobación."
 
 #. module: portal_holidays
+#. odoo-python
+#: code:addons/portal_holidays/models/res_users.py:0
+msgid ""
+"A portal user cannot approve time off. Set another time off approver on: "
+"%(employees)s"
+msgstr ""
+"Un usuario portal no puede aprobar ausencias. Asigne otro aprobador de "
+"ausencias a: %(employees)s"
+
+#. module: portal_holidays
+#: model:ir.model,name:portal_holidays.model_res_groups
+msgid "Access Groups"
+msgstr "Grupos de acceso"
+
+#. module: portal_holidays
 #: model:res.groups.privilege,name:portal_holidays.privilege_portal_advanced_holiday
 msgid "Advanced Holidays"
 msgstr "Vacaciones Anticipadas"
@@ -117,6 +132,11 @@ msgstr ""
 #: model:ir.model.fields,field_description:portal_holidays.field_hr_leave_allocation__employee_overtime
 msgid "Total Overtime"
 msgstr "Total de horas extraordinarias"
+
+#. module: portal_holidays
+#: model:ir.model,name:portal_holidays.model_res_users
+msgid "User"
+msgstr "Usuario"
 
 #. module: portal_holidays
 #. odoo-python
