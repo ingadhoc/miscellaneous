@@ -20,6 +20,16 @@ msgstr ""
 "Plural-Forms: nplurals=3; plural=n == 1 ? 0 : n != 0 && n % 1000000 == 0 ? 1 : 2;\n"
 
 #. module: portal_timesheet
+#. odoo-python
+#: code:addons/portal_timesheet/models/res_users.py:0
+msgid ""
+"A portal user cannot approve timesheets. Set another timesheet approver on: "
+"%(employees)s"
+msgstr ""
+"Un usuario portal no puede aprobar hojas de horas. Asigne otro aprobador "
+"de hojas de horas a: %(employees)s"
+
+#. module: portal_timesheet
 #: model:res.groups,comment:portal_timesheet.group_portal_backend_timesheet
 msgid ""
 "Allows portal backend users to access the application dashboard to record "

@@ -16,6 +16,14 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. module: portal_timesheet
+#. odoo-python
+#: code:addons/portal_timesheet/models/res_users.py:0
+msgid ""
+"A portal user cannot approve timesheets. Set another timesheet approver on: "
+"%(employees)s"
+msgstr ""
+
+#. module: portal_timesheet
 #: model:res.groups.privilege,name:portal_timesheet.privilege_portal_advanced_timesheet
 msgid "Advanced Timesheet"
 msgstr ""
