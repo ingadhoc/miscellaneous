@@ -107,6 +107,10 @@ export class CompanyDependentDialog extends Component {
         return _t("Restore to default value (removes the JSON key)");
     }
 
+    get readonlyCellTitle() {
+        return _t("This company does not manage this value.");
+    }
+
     get copyButtonTitle() {
         return _t("Copy this value to all child companies");
     }
@@ -276,6 +280,15 @@ export class CompanyDependentDialog extends Component {
 
     isSpecificRow(field, row) {
         return Boolean(this._getEffectiveRow(field, row).is_specific);
+    }
+
+    /**
+     * La compañía no gestiona ese valor: la celda muestra el valor vigente
+     * pero no se puede editar, ni copiar, ni resetear. Lo decide el backend,
+     * que además rechaza la escritura si llega igual.
+     */
+    isReadonlyCell(field, row) {
+        return this._cellData(field, row).readonly === true;
     }
 
     /**
@@ -514,13 +527,22 @@ export class CompanyDependentDialog extends Component {
         }
     }
 
+    /** Una fila sin ninguna celda editable no tiene nada que copiar. */
+    canCopyRow(row) {
+        return this.state.fields.some((field) => !this.isReadonlyCell(field, row));
+    }
+
     /**
      * Recursively fills state.changes for all descendants of `row`.
      */
     _applyToDescendants(field, row, value_id, display_value) {
         const children = this.state.rows.filter((r) => r.parent_id === row.company_id);
         for (const child of children) {
-            this._setChange(field, child, { value_id, display_value, is_reset: false });
+            // Una hija que no gestiona el valor no se pisa, pero sus propias
+            // hijas sí pueden gestionarlo.
+            if (!this.isReadonlyCell(field, child)) {
+                this._setChange(field, child, { value_id, display_value, is_reset: false });
+            }
             this._applyToDescendants(field, child, value_id, display_value);
         }
     }
@@ -540,7 +562,7 @@ export class CompanyDependentDialog extends Component {
             const valuesDict = {};
             for (const row of this.state.rows) {
                 const change = this._getChange(field, row);
-                if (!change) continue;
+                if (!change || this.isReadonlyCell(field, row)) continue;
                 if (change.is_reset) {
                     valuesDict[String(row.company_id)] = "RESET";
                 } else {
