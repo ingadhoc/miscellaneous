@@ -59,6 +59,21 @@ usuario (``env.companies``):
   accesibles (salta las que no pasan validaciones de compañía).
 * Indicadores visuales por nivel y badge ``Specific``/``Default``.
 
+El botón solo aparece cuando el usuario tiene más de una compañía: con una
+sola no hay nada que gestionar por compañía, igual que el indicador del core.
+
+Celdas de solo lectura
+'''''''''''''''''''''''
+
+Una compañía puede no gestionar el valor: una sucursal cuyo costo es el de su
+casa matriz, por ejemplo. Esas celdas se muestran con su valor y un candado,
+no se pueden editar, ni copiar, ni resetear, y el backend también rechaza la
+escritura si llega por RPC.
+
+Lo decide el hook ``_is_company_value_readonly(field, record, company)``, que
+en el módulo base responde por el ``readonly`` del campo. Un módulo puente lo
+sobreescribe para contestar por compañía.
+
 Diferencia clave Vaciar vs. Reset
 ''''''''''''''''''''''''''''''''''
 
@@ -109,6 +124,12 @@ puede resolver a un registro real (p. ej. un ``config_parameter`` o un campo
 propio del asistente de ajustes), el diálogo avisa que se edite cambiando de
 compañía en lugar de guardar en el registro transitorio.
 
+El botón **no guarda la pantalla de ajustes** antes de abrir el diálogo: un
+``save()`` del registro transitorio escribiría en ``res.company`` los
+``related`` editados y dejaría sin aplicar el resto (parámetros del sistema,
+grupos, módulos), que solo corre el *Guardar* de la pantalla. Si hay cambios
+sin guardar, el botón avisa que el diálogo no los aplica.
+
 Modo claro y oscuro
 ====================
 
@@ -128,9 +149,14 @@ Backend (``base.company.dependent`` AbstractModel)
 * ``set_company_dependent_values(res_model, res_id, field_name, values_dict,
   mode=None)`` → escribe valores; soporta ``"RESET"`` para eliminar la clave
   del JSON.
-* ``get_company_dependent_meta(res_model, res_id)``
-  → ``{field_name: is_specific}`` en una sola query para todos los campos CD
-  del modelo (incluye campos computed con ``depends_context('company')``).
+* ``get_company_dependent_meta(res_model, res_id, field_names=None)``
+  → ``{field_name: is_specific}`` (incluye campos computed con
+  ``depends_context('company')``). Sin ``field_names`` responde por todos los
+  campos CD del modelo; el cliente pide solo los que la vista dibuja.
+* ``get_company_dependent_meta_multi(res_model, res_ids, field_names=None)``
+  → lo mismo para varios registros, ``{res_id: {field_name: is_specific}}``,
+  en una sola query: es lo que pide una lista, que si no pagaría una llamada
+  por fila.
 * ``_detect_field_strategy(res_model, field_name)``
   → decide ``'json'`` (CD nativo + store) vs ``'orm'`` (computed/related
   vía ``with_company``).
@@ -143,11 +169,18 @@ Backend (``base.company.dependent`` AbstractModel)
     ``product.template.standard_price`` con variante única a
     ``product.product``.
 
+  El destino resuelto tiene que ser ``res.company`` o un campo que varíe con
+  la compañía; si no, el diálogo se niega a abrir. Un ``related`` que pasa por
+  un Many2one que no es la compañía, o cuya cadena cruza un One2many, termina
+  en un único registro: escribirlo una vez por compañía dejaría solo la
+  última.
+
 Frontend (OWL)
 ---------------
 
-* **Servicio** ``company_dependent``: caché por registro, batching de RPCs
-  ``get_company_dependent_meta`` para todos los campos CD de un formulario.
+* **Servicio** ``company_dependent``: caché por registro y campo. Las
+  preguntas del mismo tick —cada campo de cada fila de una lista— se juntan
+  en una sola llamada a ``get_company_dependent_meta_multi``.
 * **Patches** sobre ``Many2OneField``, ``CharField``, ``IntegerField``,
   ``FloatField``, ``MonetaryField``, ``BooleanField``, ``SelectionField``,
   ``DateTimeField`` (vía ``fields_patch.js``): inyectan

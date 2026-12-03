@@ -668,3 +668,173 @@ class TestBaseCompanyDependent(TesterModelMixin, TransactionCase):
             self.helper.get_company_dependent_values(
                 self.SETTINGS_MODEL, self._settings_record().id, "group_flag", mode="orm"
             )
+
+    # ------------------------------------------------------------------
+    # ORM mode only writes where writing once per company means something
+    # ------------------------------------------------------------------
+
+    def test_orm_refuses_related_through_a_plain_many2one(self):
+        """A related that lands on a single partner record resolves to one
+        target: the dialog would write it once per company and only the last
+        one would survive."""
+        partner = self.env["res.partner"].create({"name": "CD Ref Target"})
+        tester = self.env[self.MODEL].create({"partner_regular_id": partner.id})
+        with self.assertRaises(UserError):
+            self.helper.get_company_dependent_values(self.MODEL, tester.id, "partner_ref", mode="orm")
+        with self.assertRaises(UserError):
+            self.helper.set_company_dependent_values(
+                self.MODEL, tester.id, "partner_ref", {str(self.company_1.id): "x"}, mode="orm"
+            )
+        self.assertFalse(partner.ref)
+
+    def test_orm_refuses_related_that_falls_back_to_the_origin(self):
+        """A related whose chain crosses a Many2many cannot be traversed, so
+        it falls back to the origin record — which is not company scoped."""
+        tester = self.env[self.MODEL].create({})
+        self.assertEqual(
+            self.helper._resolve_orm_target(self.MODEL, tester.id, "category_names"),
+            (self.MODEL, "category_names", tester.id),
+        )
+        with self.assertRaises(UserError):
+            self.helper.get_company_dependent_values(self.MODEL, tester.id, "category_names", mode="orm")
+
+    def test_orm_accepts_a_company_dependent_target(self):
+        """The guard lets through what the dialog can really write: a target
+        whose own field varies with the company."""
+        self.assertTrue(self.helper._is_company_scoped_target("res.partner", "barcode"))
+        self.assertTrue(self.helper._is_company_scoped_target("res.company", "primary_color"))
+        self.assertFalse(self.helper._is_company_scoped_target("res.partner", "ref"))
+        self.assertFalse(self.helper._is_company_scoped_target("res.partner", "no_such_field"))
+
+    def test_resolve_manageable_skips_a_target_that_is_not_company_scoped(self):
+        """The settings button asks before showing itself: a field the dialog
+        would refuse to open must not come back as manageable."""
+        tester = self.env[self.MODEL].create({})
+        self.assertEqual(self.helper.resolve_manageable_fields(self.MODEL, tester.id, ["partner_ref"]), [])
+
+    def test_orm_nonexistent_field_raises_value_error(self):
+        """A field that does not exist is a ValueError on both paths, not the
+        AttributeError the ORM one used to raise."""
+        tester = self.env[self.MODEL].create({})
+        with self.assertRaises(ValueError):
+            self.helper.set_company_dependent_values(
+                self.MODEL, tester.id, "no_such_field", {str(self.company_1.id): "x"}, mode="orm"
+            )
+        with self.assertRaises(ValueError):
+            self.helper.get_company_dependent_values(self.MODEL, tester.id, "no_such_field", mode="orm")
+
+    def test_orm_rows_are_never_specific(self):
+        """A target with a native JSONB column is sent to the JSON path before
+        the rows are built, so in ORM mode there is no specific value to
+        report and the badge says Default."""
+        settings = self._settings_record()
+        result = self.helper.get_company_dependent_values(self.SETTINGS_MODEL, settings.id, "company_color", mode="orm")
+        self.assertEqual([row["is_specific"] for row in result["values"]], [False] * len(result["values"]))
+
+    # ------------------------------------------------------------------
+    # Many2one domain: comodels that use company_ids
+    # ------------------------------------------------------------------
+
+    def test_company_domain_filters_a_comodel_with_company_ids(self):
+        """``account.account`` and friends say their companies with
+        ``company_ids``: asking only for ``company_id`` left them unfiltered
+        and the dialog offered rows of another company."""
+        target_1 = self.env[self.SHARED_TARGET_MODEL].create(
+            {"name": "Shared One", "company_ids": [(6, 0, [self.company_1.id])]}
+        )
+        target_2 = self.env[self.SHARED_TARGET_MODEL].create(
+            {"name": "Shared Two", "company_ids": [(6, 0, [self.company_2.id])]}
+        )
+        domain = self.helper._get_field_domain_for_company(self.MODEL, "shared_target_id", self.company_2.id)
+        self.assertNotEqual(Domain(domain), Domain.TRUE)
+        offered = self.env[self.SHARED_TARGET_MODEL].search(Domain(domain))
+        self.assertIn(target_2, offered)
+        self.assertNotIn(target_1, offered)
+
+    def test_company_domain_is_true_without_any_company_field(self):
+        """A comodel shared by every company has nothing to filter by."""
+        self.assertEqual(self.helper._get_company_domain("res.currency", self.company_1), Domain.TRUE)
+
+    def test_row_domain_of_a_company_ids_comodel(self):
+        """The domain travels per row: each company's cell only offers its
+        own records."""
+        self.env[self.SHARED_TARGET_MODEL].create({"name": "Shared One", "company_ids": [(6, 0, [self.company_1.id])]})
+        tester = self.env[self.MODEL].create({})
+        result = self.helper.get_company_dependent_values(self.MODEL, tester.id, "shared_target_id")
+        for row in result["values"]:
+            self.assertTrue(row["domain"], "the cell of %s was offered every record" % row["company_name"])
+
+    # ------------------------------------------------------------------
+    # Readonly per company
+    # ------------------------------------------------------------------
+
+    def test_readonly_field_is_reported_and_refused(self):
+        """A value the model declares readonly is shown but not written: the
+        dialog draws the cell as text and the setter skips the company."""
+        tester = self.env[self.MODEL].create({})
+        result = self.helper.get_company_dependent_values(self.MODEL, tester.id, "locked_code")
+        self.assertTrue(all(row["readonly"] for row in result["values"]))
+
+        written = self.helper.set_company_dependent_values(
+            self.MODEL, tester.id, "locked_code", {str(self.company_1.id): "nope"}
+        )
+        self.assertFalse(written["saved"])
+        self.assertEqual([s["id"] for s in written["skipped"]], [self.company_1.id])
+        self.assertFalse(self.helper._get_raw_json(self.env[self.MODEL]._table, "locked_code", tester.id))
+
+    def test_editable_field_is_not_readonly(self):
+        tester = self.env[self.MODEL].create({})
+        result = self.helper.get_company_dependent_values(self.MODEL, tester.id, "partner_id")
+        self.assertFalse(any(row["readonly"] for row in result["values"]))
+
+    def test_readonly_hook_answers_per_company(self):
+        """A bridge decides per company — a branch whose cost is the one of
+        its parent — and the setter honours it for that company only."""
+        helper = self.helper
+        locked = self.company_2
+
+        def _readonly(field, record, company):
+            return company.id == locked.id
+
+        self.patch(type(helper), "_is_company_value_readonly", lambda s, f, r, c: _readonly(f, r, c))
+        result = helper.set_company_dependent_values(
+            "res.partner",
+            self.partner.id,
+            "barcode",
+            {str(self.company_1.id): "ONE", str(self.company_2.id): "TWO"},
+        )
+        self.assertEqual(result["saved"], [self.company_1.id])
+        self.assertEqual([s["id"] for s in result["skipped"]], [self.company_2.id])
+        self.assertEqual(self.partner.with_company(self.company_1).barcode, "ONE")
+        self.assertNotEqual(self.partner.with_company(self.company_2).barcode, "TWO")
+
+    # ------------------------------------------------------------------
+    # Metadata: only the fields the view draws, and one call per screen
+    # ------------------------------------------------------------------
+
+    def test_meta_answers_only_the_fields_asked(self):
+        """A list view draws a couple of columns: resolving every
+        company_dependent field of the model is work nobody reads."""
+        self.helper.set_company_dependent_values(
+            "res.partner", self.partner.id, "barcode", {str(self.company_1.id): "BC"}
+        )
+        meta = self.helper.get_company_dependent_meta("res.partner", self.partner.id, ["barcode"])
+        self.assertEqual(list(meta), ["barcode"])
+        self.assertTrue(meta["barcode"])
+
+    def test_meta_without_field_names_still_answers_every_field(self):
+        meta = self.helper.get_company_dependent_meta("res.partner", self.partner.id)
+        self.assertIn("barcode", meta)
+
+    def test_meta_multi_answers_every_record_in_one_call(self):
+        """The rows of a list ask together: one call, one query, one entry per
+        record."""
+        other = self.env["res.partner"].create({"name": "CD Test Partner 2"})
+        self.helper.set_company_dependent_values("res.partner", other.id, "barcode", {str(self.company_1.id): "BC2"})
+        meta = self.helper.get_company_dependent_meta_multi("res.partner", [self.partner.id, other.id], ["barcode"])
+        self.assertEqual(sorted(meta), sorted([self.partner.id, other.id]))
+        self.assertFalse(meta[self.partner.id]["barcode"])
+        self.assertTrue(meta[other.id]["barcode"])
+
+    def test_meta_multi_empty_ids(self):
+        self.assertEqual(self.helper.get_company_dependent_meta_multi("res.partner", [], ["barcode"]), {})
