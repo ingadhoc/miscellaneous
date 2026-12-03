@@ -6,21 +6,27 @@ import { registry } from "@web/core/registry";
  * Servicio centralizado para el fetching y caché del metadata
  * de campos company_dependent.
  *
- * - Al realizar la primera petición para un registro, hace UNA sola llamada
- *   RPC a ``base.company.dependent.get_company_dependent_meta`` (que a su vez
- *   ejecuta una única query SQL para todos los campos company_dependent
- *   del modelo).
- * - Las llamadas concurrentes al mismo registro comparten la misma Promise.
+ * - Las preguntas del mismo tick —cada campo de cada fila de una lista— se
+ *   juntan en UNA llamada RPC con la unión de los registros y de los campos.
+ * - Se piden solo los campos que la vista dibuja: resolver todos los del
+ *   modelo cuesta un contexto de compañía por campo y por registro.
  * - El resultado se cachea hasta que se llame a ``invalidate()``.
  */
 class CompanyDependentService {
     constructor(env, { orm }) {
         this.orm = orm;
         /**
-         * Mapa de cacheKey → Promise<meta> o meta (objeto plano una vez resuelto).
-         * @type {Map<string, Promise<Object>|Object>}
+         * Mapa de cacheKey → {fields: Set<string>, meta: Object} ya resuelto.
+         * `fields` dice por cuáles se preguntó: un campo ausente de `meta`
+         * que está en `fields` es un False, no un "falta pedirlo".
+         * @type {Map<string, {fields: Set<string>, meta: Object}>}
          */
         this._cache = new Map();
+        /**
+         * Tandas en vuelo de metadata, por modelo.
+         * @type {Map<string, {ids: Set<number>, fields: Set<string>, promise: Promise}>}
+         */
+        this._metaBatches = new Map();
         /**
          * Tandas en vuelo de resolveManageableFields, por cacheKey.
          * @type {Map<string, {names: Set<string>, promise: Promise}>}
@@ -74,53 +80,61 @@ class CompanyDependentService {
     }
 
     /**
-     * Devuelve ``{fieldName: is_specific, ...}`` para todos los campos
-     * company_dependent del modelo.  El resultado se obtiene de caché si
-     * ya se cargó previamente.
+     * Devuelve ``{fieldName: is_specific}`` para los campos pedidos de un
+     * registro, de caché si ya se preguntó por todos ellos.
      *
      * @param {string} resModel
      * @param {number} resId
+     * @param {string[]} fieldNames campos que la vista dibuja.
      * @returns {Promise<Object>}
      */
-    async getMetaForRecord(resModel, resId) {
+    async getMetaForRecord(resModel, resId, fieldNames) {
         if (!resId) return {};
-        const key = this._key(resModel, resId);
-        if (this._cache.has(key)) {
-            // Puede ser la Promise en vuelo o el objeto ya resuelto.
-            return this._cache.get(key);
+        const names = fieldNames || [];
+        const cached = this._cache.get(this._key(resModel, resId));
+        if (cached && names.every((name) => cached.fields.has(name))) {
+            return cached.meta;
         }
-        const promise = this.orm
-            .call("base.company.dependent", "get_company_dependent_meta", [
-                resModel,
-                resId,
-            ])
-            .then((result) => {
-                // Reemplaza la Promise con el valor resuelto.
-                this._cache.set(key, result);
-                return result;
-            })
-            .catch((e) => {
-                this._cache.delete(key);
-                throw e;
-            });
-        this._cache.set(key, promise);
-        return promise;
+        const batch = this._getMetaBatch(resModel);
+        batch.ids.add(resId);
+        for (const name of names) {
+            batch.fields.add(name);
+        }
+        const result = await batch.promise;
+        return result[resId] || {};
     }
 
     /**
-     * Versión síncrona: devuelve el meta SOLO si ya está resuelto en caché,
-     * o ``undefined`` si aún está pendiente.
-     *
-     * @param {string} resModel
-     * @param {number} resId
-     * @returns {Object|undefined}
+     * La tanda de metadata del modelo: el microtask corre cuando terminaron
+     * de montarse las filas, así que para entonces ya tiene todos los
+     * registros y todos los campos.
      */
-    getMetaSync(resModel, resId) {
-        const cached = this._cache.get(this._key(resModel, resId));
-        if (cached && typeof cached.then !== "function") {
-            return cached;
+    _getMetaBatch(resModel) {
+        if (!this._metaBatches.has(resModel)) {
+            const batch = { ids: new Set(), fields: new Set(), promise: null };
+            batch.promise = Promise.resolve().then(async () => {
+                this._metaBatches.delete(resModel);
+                const ids = [...batch.ids];
+                const fields = [...batch.fields];
+                const result = await this.orm.call(
+                    "base.company.dependent",
+                    "get_company_dependent_meta_multi",
+                    [resModel, ids, fields],
+                );
+                for (const id of ids) {
+                    const key = this._key(resModel, id);
+                    const entry = this._cache.get(key) || { fields: new Set(), meta: {} };
+                    Object.assign(entry.meta, result[id] || {});
+                    for (const name of fields) {
+                        entry.fields.add(name);
+                    }
+                    this._cache.set(key, entry);
+                }
+                return result;
+            });
+            this._metaBatches.set(resModel, batch);
         }
-        return undefined;
+        return this._metaBatches.get(resModel);
     }
 }
 
