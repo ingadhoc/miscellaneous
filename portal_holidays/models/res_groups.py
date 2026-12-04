@@ -10,5 +10,6 @@ class ResGroups(models.Model):
         users_before = self.user_ids
         res = super().write(vals)
         # only the users that joined or left these groups
-        (users_before ^ self.user_ids)._check_portal_leave_manager()
+        users_after = self.user_ids
+        ((users_before | users_after) - (users_before & users_after))._check_portal_leave_manager()
         return res
