@@ -42,6 +42,7 @@
     "assets": {
         "web.assets_backend": [
             "base_ux/static/src/model_field_selector/model_field_selector.xml",
+            "base_ux/static/src/core/errors/session_expired_download_handler.js",
         ],
     },
     "demo": [],
