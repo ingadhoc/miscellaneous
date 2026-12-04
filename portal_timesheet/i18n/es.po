@@ -30,6 +30,11 @@ msgstr ""
 "de hojas de horas a: %(employees)s"
 
 #. module: portal_timesheet
+#: model:ir.model,name:portal_timesheet.model_res_groups
+msgid "Access Groups"
+msgstr "Grupos de acceso"
+
+#. module: portal_timesheet
 #: model:res.groups,comment:portal_timesheet.group_portal_backend_timesheet
 msgid ""
 "Allows portal backend users to access the application dashboard to record "
@@ -40,6 +45,11 @@ msgstr ""
 #: model:ir.model,name:portal_timesheet.model_account_analytic_line
 msgid "Analytic Line"
 msgstr "Línea analítica"
+
+#. module: portal_timesheet
+#: model:ir.model,name:portal_timesheet.model_hr_employee
+msgid "Employee"
+msgstr "Empleado"
 
 #. module: portal_timesheet
 #: model:ir.model,name:portal_timesheet.model_ir_http

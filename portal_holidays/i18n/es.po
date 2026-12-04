@@ -42,6 +42,11 @@ msgstr ""
 "ausencias a: %(employees)s"
 
 #. module: portal_holidays
+#: model:ir.model,name:portal_holidays.model_res_groups
+msgid "Access Groups"
+msgstr "Grupos de acceso"
+
+#. module: portal_holidays
 #: model:res.groups.privilege,name:portal_holidays.privilege_portal_advanced_holiday
 msgid "Advanced Holidays"
 msgstr "Vacaciones Anticipadas"

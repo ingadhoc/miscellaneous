@@ -24,6 +24,11 @@ msgid ""
 msgstr ""
 
 #. module: portal_timesheet
+#: model:ir.model,name:portal_timesheet.model_res_groups
+msgid "Access Groups"
+msgstr ""
+
+#. module: portal_timesheet
 #: model:res.groups.privilege,name:portal_timesheet.privilege_portal_advanced_timesheet
 msgid "Advanced Timesheet"
 msgstr ""
@@ -47,6 +52,11 @@ msgstr ""
 #: model:ir.model.fields,field_description:portal_timesheet.field_project_task__display_name
 #: model:ir.model.fields,field_description:portal_timesheet.field_res_users__display_name
 msgid "Display Name"
+msgstr ""
+
+#. module: portal_timesheet
+#: model:ir.model,name:portal_timesheet.model_hr_employee
+msgid "Employee"
 msgstr ""
 
 #. module: portal_timesheet

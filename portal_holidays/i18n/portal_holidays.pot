@@ -31,6 +31,11 @@ msgid ""
 msgstr ""
 
 #. module: portal_holidays
+#: model:ir.model,name:portal_holidays.model_res_groups
+msgid "Access Groups"
+msgstr ""
+
+#. module: portal_holidays
 #: model:res.groups.privilege,name:portal_holidays.privilege_portal_advanced_holiday
 msgid "Advanced Holidays"
 msgstr ""
