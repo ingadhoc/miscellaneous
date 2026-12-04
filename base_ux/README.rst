@@ -20,6 +20,7 @@ Several Improvements:
     * Be able to use the re python library (search, match, fullmatch, findall, sub, subn, split, escape and its flags) and the html2plaintext function from odoo.tools in server actions, ir.cron, base.automation, etc.
     * Make parent field on res.company invisible as it is useless now
     * When editing an existing activity, keep its description when changing the activity type, regardless of the activity type's default note.
+    * When a download (report, export) fails because the session expired, show the "Session Expired" dialog that reloads the page instead of a technical error.
 
 
 Installation
