@@ -16,6 +16,7 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. module: portal_timesheet
+<<<<<<< 7f2fdc2779b5611d318c86202c8d82ac43755a8a
 #: model:ir.module.module,description:base.module_portal_timesheet
 msgid ""
 ".. |company| replace:: ADHOC SA\n"
@@ -87,6 +88,22 @@ msgid ""
 msgstr ""
 
 #. module: portal_timesheet
+||||||| 18db889ea002b67c2123072df514cd8e66778b03
+=======
+#. odoo-python
+#: code:addons/portal_timesheet/models/res_users.py:0
+msgid ""
+"A portal user cannot approve timesheets. Set another timesheet approver on: "
+"%(employees)s"
+msgstr ""
+
+#. module: portal_timesheet
+#: model:ir.model,name:portal_timesheet.model_res_groups
+msgid "Access Groups"
+msgstr ""
+
+#. module: portal_timesheet
+>>>>>>> c86b0819ad32618db1894ac73b981e798115db7a
 #: model:res.groups.privilege,name:portal_timesheet.privilege_portal_advanced_timesheet
 msgid "Advanced Timesheet"
 msgstr ""
@@ -114,6 +131,11 @@ msgstr ""
 #: model:ir.model.fields,field_description:portal_timesheet.field_project_project__display_name
 #: model:ir.model.fields,field_description:portal_timesheet.field_res_users__display_name
 msgid "Display Name"
+msgstr ""
+
+#. module: portal_timesheet
+#: model:ir.model,name:portal_timesheet.model_hr_employee
+msgid "Employee"
 msgstr ""
 
 #. module: portal_timesheet
