@@ -41,11 +41,20 @@
         "views/mail_activity_view.xml",
         "views/res_partner_views.xml",
     ],
+<<<<<<< cca425a4fea2e5ef9d34d3c24477603ad5315673
     "assets": {
         "web.assets_backend": [
             "base_ux/static/src/model_field_selector/model_field_selector.xml",
         ],
     },
+||||||| 7ea4e2eb9d72e320f2bb677466ccf90387f4ba74
+=======
+    "assets": {
+        "web.assets_backend": [
+            "base_ux/static/src/core/errors/session_expired_download_handler.js",
+        ],
+    },
+>>>>>>> e9fd695114c65000529fe1c58396620961855d50
     "demo": [],
     "test": [],
     "installable": True,
