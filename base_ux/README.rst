@@ -21,6 +21,7 @@ Several Improvements:
     * Make parent field on res.company invisible as it is useless now
     * Keep the activity's description when changing the activity type, regardless of the activity type's description, and change the activity user only if the activity type has a default user.
     * Make company_registry field on res.company invisible as it is useless now
+    * When a download (report, export) fails because the session expired, show the "Session Expired" dialog that reloads the page instead of a technical error.
 
 
 Installation
