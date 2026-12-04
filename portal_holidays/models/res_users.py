@@ -8,9 +8,12 @@ class ResUsers(models.Model):
     @api.constrains("group_ids")
     def _check_portal_leave_manager(self):
         portal_users = self.filtered("share")
-        if not portal_users:
-            return
-        employees = self.env["hr.employee"].sudo().search([("leave_manager_id", "in", portal_users.ids)])
+        if portal_users:
+            self._raise_if_portal_leave_manager([("leave_manager_id", "in", portal_users.ids)])
+
+    @api.model
+    def _raise_if_portal_leave_manager(self, domain):
+        employees = self.env["hr.employee"].sudo().search(domain + [("leave_manager_id.share", "=", True)])
         if employees:
             raise ValidationError(
                 self.env._(
