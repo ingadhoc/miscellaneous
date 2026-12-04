@@ -37,6 +37,11 @@
         "views/res_company_view.xml",
         "views/base_partner_merge_view.xml",
     ],
+    "assets": {
+        "web.assets_backend": [
+            "base_ux/static/src/core/errors/session_expired_download_handler.js",
+        ],
+    },
     "demo": [],
     "test": [],
     "installable": True,
