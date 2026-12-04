@@ -18,7 +18,7 @@
 #
 {
     "name": "Portal Backend HR",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.1.0",
     "category": "Human Resources",
     "sequence": 14,
     "summary": "Create Portal Backend users from employees",
