@@ -7,6 +7,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 import psycopg2
+from markupsafe import Markup
 from odoo import fields, tools
 from odoo.addons.base_bg.models.base_bg import BaseBg
 from odoo.exceptions import AccessError, UserError, ValidationError
@@ -95,19 +96,52 @@ class TestBgJob(TransactionCase):
             job.run()
 
     def test_cron_check_running_jobs(self):
-        """Test cron method for checking timed out running jobs."""
+        """A permanently timed-out job fails and notifies its creator once, with a link to the job."""
         # Create a job that appears to be running for too long
         old_time = fields.Datetime.now() - timedelta(hours=6)
         job = self._create_job(name="Timed Out Job", state="running", start_time=old_time, max_retries=1)
 
         # Run the cron method
         self._set_cron_timeout(300)
-        with patch("odoo.addons.base_bg.models.bg_job._logger.error"):
+        with (
+            patch("odoo.addons.base_bg.models.bg_job._logger.error"),
+            patch.object(type(self.BgJob), "_notify_user") as mock_notify,
+        ):
             self.BgJob._cron_check_running_jobs()
 
         # Refresh the job from database
         job = self.BgJob.browse(job.id)
         self.assertEqual(job.state, "failed")
+        mock_notify.assert_called_once()
+        message = mock_notify.call_args[0][0]
+        self.assertIn("Timed Out Job", message)
+        self.assertIn("data-oe-id", message)
+
+    def test_fail_notification_escapes_user_data(self):
+        """HTML in the job name or error message reaches the notification escaped."""
+        job = self._create_job(name="<img src=x onerror=alert(1)>", state="running")
+
+        with patch.object(type(self.BgJob), "_notify_user") as mock_notify:
+            job.fail("boom <MissingRecord res.partner>")
+
+        message = mock_notify.call_args[0][0]
+        self.assertIsInstance(message, Markup)
+        self.assertNotIn("<img", message)
+        self.assertIn("&lt;MissingRecord res.partner&gt;", message)
+        self.assertIn("data-oe-id", message)
+
+    def test_fail_notifies_when_records_were_deleted(self):
+        """fail() still notifies when the job outlived the records it points to."""
+        partner = self.env["res.partner"].create({"name": "Gone"})
+        job = self._create_job(name="Orphan Job", state="running", kwargs_json={"_record_ids": [partner.id]})
+        partner.unlink()
+
+        with patch.object(type(self.BgJob), "_notify_user") as mock_notify:
+            job.fail("boom")
+
+        self.assertEqual(job.state, "failed")
+        mock_notify.assert_called_once()
+        self.assertNotIn("Related records", mock_notify.call_args[0][0])
 
     def test_cron_check_running_jobs_recent(self):
         """Test that recent running jobs are not marked as timed out."""
@@ -316,8 +350,12 @@ class TestBgJob(TransactionCase):
         job1.write({"retry_count": job1.max_retries - 1})
 
         # Call the handler to simulate a permanent failure
-        with patch("odoo.addons.base_bg.models.bg_job._logger.error"):
+        with (
+            patch("odoo.addons.base_bg.models.bg_job._logger.error"),
+            patch.object(type(self.BgJob), "_notify_user") as mock_notify,
+        ):
             job1._handle_job_error("Permanent failure")
+        mock_notify.assert_called_once()
 
         # Refresh records from DB
         job1 = self.BgJob.browse(job1.id)
@@ -401,6 +439,30 @@ class TestBgJob(TransactionCase):
             base_bg.check_serializable(list_data)
         with self.assertRaises(ValueError):
             base_bg.check_serializable(function_data)
+
+    def test_fail_notification_error_keeps_job_failed_and_cancels_batch(self):
+        """A notification error in fail() must not undo the failure nor skip the batch cancel."""
+        batch_key = str(uuid4())
+        job1 = self._create_job(name="Failing Job", batch_key=batch_key, method="no_such_method", max_retries=1)
+        job2 = self._create_job(name="Next Job", batch_key=batch_key, state="waiting")
+        job1.next_job_id = job2.id
+        job1.write({"state": "enqueued"})
+
+        with (
+            patch.object(type(job1), "_notify_user", side_effect=AccessError("no access to discuss.channel")),
+            patch.object(BaseBg, "_trigger_crons"),
+            patch.object(self.env.cr, "commit"),
+            patch.object(self.env.cr, "rollback"),
+            patch("odoo.addons.base_bg.models.bg_job._logger.error"),
+            self.assertLogs("odoo.addons.base_bg.models.bg_job", level="WARNING") as logs,
+            self.assertRaisesRegex(AttributeError, "no_such_method"),
+        ):
+            job1.run()
+
+        self.assertEqual(job1.state, "failed")
+        self.assertEqual(job1.retry_count, 1)
+        self.assertEqual(job2.state, "canceled")
+        self.assertIn("notification failed", logs.output[0])
 
     def test_run_notification_failure_keeps_job_done(self):
         """A failed notification must not roll back nor retry a job that already finished."""
