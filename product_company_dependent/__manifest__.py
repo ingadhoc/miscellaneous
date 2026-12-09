@@ -19,7 +19,7 @@
 ##############################################################################
 {
     "name": "Product Company Dependent UX",
-    "version": "20.0.1.0.0",
+    "version": "20.0.1.1.0",
     "category": "Sales/Sales",
     "summary": "Per-company values dialog for the product cost",
     "author": "ADHOC SA",
