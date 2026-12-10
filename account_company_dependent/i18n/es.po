@@ -1,0 +1,135 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* account_company_dependent
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 20.0+e\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-10 13:10+0000\n"
+"PO-Revision-Date: 2026-12-10 13:10+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: nplurals=3; plural=(n == 1) ? 0 : ((n != 0 && n % 1000000 == 0) ? 1 : 2);\n"
+"Language: es\n"
+
+#. module: account_company_dependent
+#. odoo-python
+#: code:addons/account_company_dependent/models/base_company_dependent.py:0
+msgid ""
+"%s does not use credit limits, so this value will be ignored. Enable them in"
+" Accounting Settings of that company."
+msgstr ""
+"%s no usa límites de crédito, por lo que este valor se ignorará. Habilítelos"
+" en los Ajustes de Contabilidad de esa compañía."
+
+#. module: account_company_dependent
+#: model:ir.module.module,description:base.module_account_company_dependent
+msgid ""
+".. |company| replace:: ADHOC SA\n"
+"\n"
+".. |company_logo| image:: https://raw.githubusercontent.com/ingadhoc/maintainer-tools/master/resources/adhoc-logo.png\n"
+"   :alt: ADHOC SA\n"
+"   :target: https://www.adhoc.com.ar\n"
+"\n"
+".. |icon| image:: https://raw.githubusercontent.com/ingadhoc/maintainer-tools/master/resources/adhoc-icon.png\n"
+"\n"
+".. image:: https://img.shields.io/badge/license-AGPL--3-blue.png\n"
+"   :target: https://www.gnu.org/licenses/agpl\n"
+"   :alt: License: AGPL-3\n"
+"\n"
+"============================\n"
+"Account Company Dependent UX\n"
+"============================\n"
+"\n"
+"Warns, in the per-company values dialog of ``base_company_dependent``, that a\n"
+"*Credit Limit* set for a company that does not use credit limits is going to be\n"
+"ignored.\n"
+"\n"
+"The dialog lets you give a partner a different credit limit in every company\n"
+"without switching company. A company only checks that limit when *Credit Limit*\n"
+"is enabled in its accounting settings; where it is not, Odoo hides the field on\n"
+"the partner form and never reads the value. The value is still saved, so\n"
+"without the warning nothing says it does nothing.\n"
+"\n"
+"The warning shows up in three places: an icon next to the cell, a notice at the\n"
+"bottom of the dialog, and the message after saving. It never blocks the save.\n"
+"\n"
+"Installation\n"
+"============\n"
+"\n"
+"The module installs automatically wherever ``base_company_dependent`` and\n"
+"``account`` are installed.\n"
+"\n"
+"Configuration\n"
+"=============\n"
+"\n"
+"Nothing to configure. The warning follows *Credit Limit* in\n"
+"Accounting ‣ Configuration ‣ Settings of each company.\n"
+"\n"
+"Usage\n"
+"=====\n"
+"\n"
+"Open a partner in a company that uses credit limits and press the building icon\n"
+"next to *Credit Limit*.\n"
+"\n"
+".. image:: https://odoo-community.org/website/image/ir.attachment/5784_f2813bd/datas\n"
+"   :alt: Try me on Runbot\n"
+"   :target: http://runbot.adhoc.com.ar/\n"
+"\n"
+"Bug Tracker\n"
+"===========\n"
+"\n"
+"Bugs are tracked on `GitHub Issues\n"
+"<https://github.com/ingadhoc/miscellaneous/issues>`_. In case of trouble, please\n"
+"check there if your issue has already been reported. If you spotted it first,\n"
+"help us smashing it by providing a detailed and welcomed feedback.\n"
+"\n"
+"Credits\n"
+"=======\n"
+"\n"
+"Images\n"
+"------\n"
+"\n"
+"* |company| |icon|\n"
+"\n"
+"Contributors\n"
+"------------\n"
+"\n"
+"Maintainer\n"
+"----------\n"
+"\n"
+"|company_logo|\n"
+"\n"
+"This module is maintained by the |company|.\n"
+"\n"
+"To contribute to this module, please visit https://www.adhoc.com.ar.\n"
+msgstr ""
+
+#. module: account_company_dependent
+#: model:ir.module.module,shortdesc:base.module_account_company_dependent
+msgid "Account Company Dependent UX"
+msgstr "Dependencia por compañía en contabilidad UX"
+
+#. module: account_company_dependent
+#: model:ir.model.fields,field_description:account_company_dependent.field_base_company_dependent__display_name
+msgid "Display Name"
+msgstr "Nombre para mostrar"
+
+#. module: account_company_dependent
+#: model:ir.model,name:account_company_dependent.model_base_company_dependent
+msgid "Helpers para campos company_dependent"
+msgstr ""
+
+#. module: account_company_dependent
+#: model:ir.model.fields,field_description:account_company_dependent.field_base_company_dependent__id
+msgid "ID"
+msgstr "ID"
+
+#. module: account_company_dependent
+#: model:ir.module.module,summary:base.module_account_company_dependent
+msgid "Warn when a per-company credit limit will not be applied"
+msgstr "Avisa cuando un límite de crédito por compañía no se va a aplicar"
