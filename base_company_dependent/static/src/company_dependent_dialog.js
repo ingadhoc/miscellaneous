@@ -482,7 +482,7 @@ export class CompanyDependentDialog extends Component {
     }
 
     /**
-     * Maneja cambios en campos de tipo char / text / integer / float / date.
+     * Maneja cambios en campos de tipo char / text / html / integer / float / date.
      */
     onScalarChange(field, row, ev) {
         let value = ev.target.value;
