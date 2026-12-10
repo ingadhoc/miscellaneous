@@ -19,7 +19,7 @@
 ##############################################################################
 {
     "name": "Base Company Dependent UX",
-    "version": "20.0.1.2.0",
+    "version": "20.0.1.3.0",
     "category": "Base",
     "sequence": 14,
     "summary": (
