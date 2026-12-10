@@ -46,22 +46,26 @@ class AccountAnalyticLine(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         if self.env.user.has_group("portal_timesheet.group_portal_backend_timesheet"):
-            # The create runs as superuser below, so the record rules are gone:
-            # like portal_holidays does for time off, only the user's own
-            # employee and the projects the record rules let them see are allowed.
-            user_employee_id = self.env.user.employee_id.id
-            Project = self.env["project.project"]
-            Task = self.env["project.task"]
-            for vals in vals_list:
-                if vals.get("employee_id", user_employee_id) != user_employee_id:
-                    raise AccessError(self.env._("You can only log your own hours."))
-                project_id = vals.get("project_id")
-                if not project_id and vals.get("task_id"):
-                    project_id = Task.sudo().browse(vals["task_id"]).project_id.id
-                if project_id and not Project.search_count([("id", "=", project_id)]):
-                    raise AccessError(self.env._("You can only log hours on projects you follow."))
-            self = self.sudo()
+            # The create runs as superuser below, so the record rules are gone.
+            # Check the result instead, like portal_holidays does for time off:
+            # the line's own rules decide which hours the user may keep.
+            lines = super(AccountAnalyticLine, self.sudo()).create(vals_list)
+            if any(line.user_id != self.env.user for line in lines):
+                raise AccessError(self.env._("You can only log your own hours."))
+            lines.with_env(self.env).check_access("write")
+            return lines
         return super().create(vals_list)
+
+    def write(self, vals):
+        if not self.env.su and self.env.user.has_group("portal_timesheet.group_portal_backend_timesheet"):
+            # like create(): the write runs as superuser, so the record rules are
+            # gone, and the user_id of the line may have been recomputed by it.
+            res = super(AccountAnalyticLine, self.sudo()).write(vals)
+            if any(line.user_id != self.env.user for line in self):
+                raise AccessError(self.env._("You can only log your own hours."))
+            self.check_access("write")
+            return res
+        return super().write(vals)
 
     def unlink(self):
         # sale reads the sale order lines of the hours on delete, which these users cannot read.
