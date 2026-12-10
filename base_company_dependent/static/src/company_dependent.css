@@ -21,6 +21,12 @@
     min-width: 0;
 }
 
+/* Text and Html wrap the original field in a block, so the min-width: 0 that
+ * keeps a long value from pushing the button out goes on that block. */
+.o_cd_wrapper_block > .flex-grow-1 {
+    min-width: 0;
+}
+
 /* ── Wrapper del campo extendido ─────────────────────────────────────────── */
 .o_cd_m2o_wrapper {
     display: inline-flex;
@@ -271,6 +277,18 @@
 .o_cd_copy_btn:hover:not(:disabled) {
     background-color: var(--bs-primary, #0d6efd);
     color: #fff;
+}
+
+/* ── Celda de texto largo / HTML del diálogo ─────────────────────────────── */
+.o_cd_textarea {
+    min-width: 220px;
+    resize: vertical;
+}
+
+/* HTML is edited as source: monospace makes the markup readable. */
+.o_cd_textarea_html {
+    font-family: var(--bs-font-monospace, monospace);
+    font-size: 0.8rem;
 }
 
 /* ── Advertencia por celda ───────────────────────────────────────────────── */
