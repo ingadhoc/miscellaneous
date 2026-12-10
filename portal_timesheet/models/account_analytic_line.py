@@ -1,5 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 from odoo import api, fields, models
+from odoo.exceptions import AccessError
 from odoo.fields import Domain
 
 
@@ -45,7 +46,21 @@ class AccountAnalyticLine(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         if self.env.user.has_group("portal_timesheet.group_portal_backend_timesheet"):
-            return super(AccountAnalyticLine, self.sudo()).create(vals_list)
+            # The create runs as superuser below, so the record rules are gone:
+            # like portal_holidays does for time off, only the user's own
+            # employee and the projects the record rules let them see are allowed.
+            user_employee_id = self.env.user.employee_id.id
+            Project = self.env["project.project"]
+            Task = self.env["project.task"]
+            for vals in vals_list:
+                if vals.get("employee_id", user_employee_id) != user_employee_id:
+                    raise AccessError(self.env._("You can only log your own hours."))
+                project_id = vals.get("project_id")
+                if not project_id and vals.get("task_id"):
+                    project_id = Task.sudo().browse(vals["task_id"]).project_id.id
+                if project_id and not Project.search_count([("id", "=", project_id)]):
+                    raise AccessError(self.env._("You can only log hours on projects you follow."))
+            self = self.sudo()
         return super().create(vals_list)
 
     def unlink(self):

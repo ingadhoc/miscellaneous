@@ -101,6 +101,48 @@ class TestPortalTimesheet(TransactionCase):
             with self.assertRaises(AccessError):
                 line.with_user(self.user).check_access("write")
 
+    def test_portal_user_cannot_log_hours_for_others(self):
+        """The create runs as superuser, so it must enforce itself what the
+        record rules cannot: only the user's own employee, and only projects
+        the record rules let them see, like portal_holidays does for time off.
+        """
+        Line = self.env["account.analytic.line"].with_user(self.user)
+        with self.subTest("cannot log hours as another employee"):
+            with self.assertRaises(AccessError):
+                Line.create(
+                    {
+                        "name": "Forged hours",
+                        "project_id": self.project.id,
+                        "employee_id": self.other_line.employee_id.id,
+                        "unit_amount": 1,
+                    }
+                )
+        with self.subTest("cannot log hours on a project they cannot see"):
+            with self.assertRaises(AccessError):
+                Line.create(
+                    {
+                        "name": "Hidden project hours",
+                        "project_id": self.other_project.id,
+                        "employee_id": self.employee.id,
+                        "unit_amount": 1,
+                    }
+                )
+        with self.subTest("cannot reach a hidden project through a task"):
+            with self.assertRaises(AccessError):
+                Line.create(
+                    {
+                        "name": "Hidden task hours",
+                        "task_id": self.other_task.id,
+                        "employee_id": self.employee.id,
+                        "unit_amount": 1,
+                    }
+                )
+        with self.subTest("still logs own hours on a followed project"):
+            line = Line.create(
+                {"name": "My hours", "project_id": self.project.id, "unit_amount": 1}
+            )
+            self.assertEqual(line.employee_id, self.employee)
+
     def test_portal_user_deletes_hours_of_a_sold_project(self):
         """sale reads the sale order line of the hours when deleting them, which portal users cannot read."""
         if "so_line" not in self.env["account.analytic.line"]._fields:
