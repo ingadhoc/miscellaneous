@@ -161,6 +161,10 @@ class TestPortalTimesheet(TransactionCase):
             line = Line.create({"name": "My hours", "project_id": self.project.id, "unit_amount": 1})
             with self.assertRaises(AccessError):
                 line.write({"project_id": self.other_project.id})
+        with self.subTest("cannot move their hours to a task they cannot see"):
+            line = Line.create({"name": "My hours", "project_id": self.project.id, "unit_amount": 1})
+            with self.assertRaises(AccessError):
+                line.write({"task_id": self.other_task.id})
         with self.subTest("cannot attach a hidden task to a followed project"):
             with self.assertRaises(AccessError):
                 Line.create(
@@ -174,6 +178,19 @@ class TestPortalTimesheet(TransactionCase):
         with self.subTest("still logs own hours on a followed project"):
             line = Line.create({"name": "My hours", "project_id": self.project.id, "unit_amount": 1})
             self.assertEqual(line.employee_id, self.employee)
+
+    def test_portal_user_cannot_move_hours_into_a_validated_period(self):
+        """The write runs as superuser, but the validated period checks are business
+        checks: they must still run as the user, like for internal employees.
+        """
+        self.employee.sudo().last_validated_timesheet_date = fields.Date.today() - timedelta(days=2)
+        Line = self.env["account.analytic.line"].with_user(self.user)
+        line = Line.create({"name": "My hours", "project_id": self.project.id, "unit_amount": 1})
+        with self.assertRaises(AccessError):
+            line.write({"date": fields.Date.today() - timedelta(days=10)})
+        with self.subTest("writes after the validation watermark are still allowed"):
+            line.write({"date": fields.Date.today() - timedelta(days=1)})
+            self.assertEqual(line.date, fields.Date.today() - timedelta(days=1))
 
     def test_portal_user_deletes_hours_of_a_sold_project(self):
         """sale reads the sale order line of the hours when deleting them, which portal users cannot read."""

@@ -45,7 +45,7 @@ class AccountAnalyticLine(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-        if self.env.user.has_group("portal_timesheet.group_portal_backend_timesheet"):
+        if not self.env.su and self.env.user.has_group("portal_timesheet.group_portal_backend_timesheet"):
             # The create runs as superuser below, so the record rules are gone.
             # Check the result instead, like portal_holidays does for time off:
             # the line's own rules decide which hours the user may keep.
@@ -53,17 +53,22 @@ class AccountAnalyticLine(models.Model):
             if any(line.user_id != self.env.user for line in lines):
                 raise AccessError(self.env._("You can only log your own hours."))
             lines.with_env(self.env).check_access("write")
+            if lines.task_id:
+                # a task of a hidden project could hide under a visible project
+                lines.task_id.with_env(self.env).check_access("read")
             return lines
         return super().create(vals_list)
 
     def write(self, vals):
         if not self.env.su and self.env.user.has_group("portal_timesheet.group_portal_backend_timesheet"):
-            # like create(): the write runs as superuser, so the record rules are
-            # gone, and the user_id of the line may have been recomputed by it.
+            # same checks as an internal employee, before the superuser write skips them
+            self._check_can_write(vals)
             res = super(AccountAnalyticLine, self.sudo()).write(vals)
             if any(line.user_id != self.env.user for line in self):
                 raise AccessError(self.env._("You can only log your own hours."))
             self.check_access("write")
+            if self.task_id:
+                self.task_id.check_access("read")
             return res
         return super().write(vals)
 
