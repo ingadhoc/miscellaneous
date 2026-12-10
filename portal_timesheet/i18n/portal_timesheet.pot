@@ -158,3 +158,8 @@ msgstr ""
 #: model:ir.model,name:portal_timesheet.model_res_users
 msgid "User"
 msgstr ""
+
+#. module: portal_timesheet
+#: code:addons/portal_timesheet/models/account_analytic_line.py:0
+msgid "You can only log your own hours."
+msgstr ""
