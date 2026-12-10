@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!-- ──────────────────────────────────────────────────────────────────── -->
+    <!--  HtmlField (company_dependent extension)                             -->
+    <!--  Calls the original template instead of copying it: the editor's     -->
+    <!--  markup changes between versions and is not worth mirroring here.    -->
+    <!-- ──────────────────────────────────────────────────────────────────── -->
+    <t t-name="html_company_dependent.HtmlField">
+        <t t-if="isCompanyDependent">
+            <div class="o_cd_wrapper o_cd_wrapper_block d-flex align-items-start gap-1 w-100"
+                 t-att-class="{ 'o_cd_fallback': _cdState.isSpecific === false }">
+                <div class="flex-grow-1">
+                    <t t-call="html_editor.HtmlField"/>
+                </div>
+                <CompanyDependentButton
+                    fieldName="props.name"
+                    fieldString="props.record.fields[props.name].string || props.name"
+                    required="props.record._isRequired(props.name)"
+                    record="props.record"
+                    isSpecific="_cdState.isSpecific"
+                    mode="cdMode"
+                    onSaved="() => this._loadCDMeta()"
+                />
+            </div>
+        </t>
+        <t t-else="">
+            <t t-call="html_editor.HtmlField"/>
+        </t>
+    </t>
+
+    <!-- ──────────────────────────────────────────────────────────────────── -->
+    <!--  Celda html del diálogo: el editor, en lugar del fuente             -->
+    <!-- ──────────────────────────────────────────────────────────────────── -->
+    <t t-inherit="base_company_dependent.CompanyDependentHtmlCell" t-inherit-mode="extension">
+        <xpath expr="//textarea" position="replace">
+            <div class="o_cd_html_cell"
+                 t-att-class="{ 'o_cd_html_fallback': !isSpecificRow(field, row) }">
+                <Wysiwyg
+                    t-key="htmlCellKey(field, row)"
+                    config="getHtmlConfig(field, row)"
+                    contentClass="'o_cd_html_editable'"
+                    onLoad="(editor) => this.onHtmlEditorLoad(field, row, editor)"
+                    onBlur="() => this.flushHtmlCell(field, row)"
+                />
+            </div>
+        </xpath>
+    </t>
+
+</templates>
