@@ -138,9 +138,7 @@ class TestPortalTimesheet(TransactionCase):
                     }
                 )
         with self.subTest("still logs own hours on a followed project"):
-            line = Line.create(
-                {"name": "My hours", "project_id": self.project.id, "unit_amount": 1}
-            )
+            line = Line.create({"name": "My hours", "project_id": self.project.id, "unit_amount": 1})
             self.assertEqual(line.employee_id, self.employee)
 
     def test_portal_user_deletes_hours_of_a_sold_project(self):
