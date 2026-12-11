@@ -21,6 +21,8 @@ class TestPortalTimesheet(TransactionCase):
             {"name": "pt_no_group", "login": "pt_no_group", "access_type": "portal_backend"}
         )
         cls.employee = cls.env["hr.employee"].create({"name": "pt_user", "user_id": cls.user.id})
+        cls.other_user = Users.create({"name": "pt_other", "login": "pt_other", "access_type": "portal_backend"})
+        cls.other_employee = cls.env["hr.employee"].create({"name": "pt_other", "user_id": cls.other_user.id})
         cls.project = cls.env["project.project"].create({"name": "Followed", "privacy_visibility": "portal"})
         cls.project.message_subscribe(partner_ids=cls.user.partner_id.ids)
         cls.other_project = cls.env["project.project"].create({"name": "Not followed", "privacy_visibility": "portal"})
@@ -97,9 +99,109 @@ class TestPortalTimesheet(TransactionCase):
         with self.subTest("following an invited users project is not enough"):
             project = self.env["project.project"].create({"name": "Invited", "privacy_visibility": "invited_users"})
             project.message_subscribe(partner_ids=self.user.partner_id.ids)
-            line = Line.create({"name": "Invited hours", "project_id": project.id, "unit_amount": 1})
             with self.assertRaises(AccessError):
-                line.with_user(self.user).check_access("write")
+                Line.create({"name": "Invited hours", "project_id": project.id, "unit_amount": 1})
+
+    def test_portal_user_cannot_log_hours_for_others(self):
+        """The create and write run as superuser, so they must enforce themselves what
+        the record rules cannot: the user must own the line and still be able to
+        write it, like the line's own rules see it.
+        """
+        Line = self.env["account.analytic.line"].with_user(self.user)
+        with self.subTest("cannot log hours as another employee"):
+            with self.assertRaises(AccessError):
+                Line.create(
+                    {
+                        "name": "Forged hours",
+                        "project_id": self.project.id,
+                        "employee_id": self.other_line.employee_id.id,
+                        "unit_amount": 1,
+                    }
+                )
+        with self.subTest("cannot log hours on a project they cannot see"):
+            with self.assertRaises(AccessError):
+                Line.create(
+                    {
+                        "name": "Hidden project hours",
+                        "project_id": self.other_project.id,
+                        "employee_id": self.employee.id,
+                        "unit_amount": 1,
+                    }
+                )
+        with self.subTest("cannot reach a hidden project through a task"):
+            with self.assertRaises(AccessError):
+                Line.create(
+                    {
+                        "name": "Hidden task hours",
+                        "task_id": self.other_task.id,
+                        "employee_id": self.employee.id,
+                        "unit_amount": 1,
+                    }
+                )
+        with self.subTest("cannot log hours as another user"):
+            with self.assertRaises(AccessError):
+                Line.create(
+                    {
+                        "name": "Forged hours",
+                        "project_id": self.project.id,
+                        "user_id": self.other_user.id,
+                        "unit_amount": 1,
+                    }
+                )
+        with self.subTest("cannot log hours with a default employee of another user"):
+            with self.assertRaises(AccessError):
+                Line.with_context(default_employee_id=self.other_employee.id).create(
+                    {"name": "Forged hours", "project_id": self.project.id, "unit_amount": 1}
+                )
+        with self.subTest("cannot move their hours to another employee"):
+            line = Line.create({"name": "My hours", "project_id": self.project.id, "unit_amount": 1})
+            with self.assertRaises(AccessError):
+                line.write({"employee_id": self.other_employee.id})
+        with self.subTest("cannot move their hours to a project they cannot see"):
+            line = Line.create({"name": "My hours", "project_id": self.project.id, "unit_amount": 1})
+            with self.assertRaises(AccessError):
+                line.write({"project_id": self.other_project.id})
+        with self.subTest("cannot move their hours to a task they cannot see"):
+            line = Line.create({"name": "My hours", "project_id": self.project.id, "unit_amount": 1})
+            with self.assertRaises(AccessError):
+                line.write({"task_id": self.other_task.id})
+        with self.subTest("cannot attach a hidden task to a followed project"):
+            with self.assertRaises(AccessError):
+                Line.create(
+                    {
+                        "name": "Hidden task hours",
+                        "project_id": self.project.id,
+                        "task_id": self.other_task.id,
+                        "unit_amount": 1,
+                    }
+                )
+        with self.subTest("still logs own hours on a followed project"):
+            line = Line.create({"name": "My hours", "project_id": self.project.id, "unit_amount": 1})
+            self.assertEqual(line.employee_id, self.employee)
+        with self.subTest("logs hours on a task they cannot read in a followed project"):
+            old_task = self.env["project.task"].create({"name": "Old", "project_id": self.project.id})
+            line = Line.create(
+                {
+                    "name": "My hours",
+                    "project_id": self.project.id,
+                    "task_id": old_task.id,
+                    "unit_amount": 1,
+                }
+            )
+            self.assertEqual(line.task_id.id, old_task.id)
+
+    def test_portal_user_cannot_move_hours_into_a_validated_period(self):
+        """The write runs as superuser, but the validated period checks are business
+        checks: they must still run as the user, like for internal employees.
+        """
+        self.employee.sudo().last_validated_timesheet_date = fields.Date.today() - timedelta(days=2)
+        Line = self.env["account.analytic.line"].with_user(self.user)
+        line = Line.create({"name": "My hours", "project_id": self.project.id, "unit_amount": 1})
+        with self.assertRaises(AccessError):
+            line.write({"date": fields.Date.today() - timedelta(days=10)})
+        with self.subTest("writes after the validation watermark are still allowed"):
+            line.write({"date": fields.Date.today() - timedelta(days=1)})
+            self.assertEqual(line.date, fields.Date.today() - timedelta(days=1))
 
     def test_portal_user_deletes_hours_of_a_sold_project(self):
         """sale reads the sale order line of the hours when deleting them, which portal users cannot read."""

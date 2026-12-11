@@ -1,5 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 from odoo import api, fields, models
+from odoo.exceptions import AccessError
 from odoo.fields import Domain
 
 
@@ -44,9 +45,53 @@ class AccountAnalyticLine(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-        if self.env.user.has_group("portal_timesheet.group_portal_backend_timesheet"):
-            return super(AccountAnalyticLine, self.sudo()).create(vals_list)
+        if not self.env.su and self.env.user.has_group("portal_timesheet.group_portal_backend_timesheet"):
+            # hr_timesheet rewrites employee/user on its own (a context default
+            # employee becomes a matching user_id), and its project inverse
+            # silently drops a task whose project differs from the line, so the
+            # input must be validated before it, and the result after it, like
+            # portal_holidays does for time off.
+            for vals in vals_list:
+                employee = self.env["hr.employee"].sudo().browse(
+                    vals.get("employee_id") or self.env.context.get("default_employee_id")
+                )
+                if employee and employee.user_id != self.env.user:
+                    raise AccessError(self.env._("You can only log your own hours."))
+                if vals.get("task_id") and vals.get("project_id"):
+                    task = self.env["project.task"].sudo().browse(vals["task_id"])
+                    if task.project_id.id != vals["project_id"]:
+                        raise AccessError(
+                            self.env._("You can only log hours on a task of the same project.")
+                        )
+            # The create runs as superuser below, so the record rules are gone.
+            # The line's own rules decide which hours the user may keep.
+            lines = super(AccountAnalyticLine, self.sudo()).create(vals_list)
+            if any(line.user_id != self.env.user for line in lines):
+                raise AccessError(self.env._("You can only log your own hours."))
+            if any(line.employee_id and line.employee_id.user_id != self.env.user for line in lines):
+                raise AccessError(self.env._("You can only log your own hours."))
+            lines.with_env(self.env).check_access("write")
+            lines.with_env(self.env)._check_can_create()
+            # a user-env recordset, like any normal create would return
+            return lines.with_env(self.env)
         return super().create(vals_list)
+
+    def write(self, vals):
+        if not self.env.su and self.env.user.has_group("portal_timesheet.group_portal_backend_timesheet"):
+            # same checks as an internal employee, before the superuser write skips them
+            self._check_can_write(vals)
+            res = super(AccountAnalyticLine, self.sudo()).write(vals)
+            if any(line.user_id != self.env.user for line in self):
+                raise AccessError(self.env._("You can only log your own hours."))
+            if any(line.employee_id and line.employee_id.user_id != self.env.user for line in self):
+                raise AccessError(self.env._("You can only log your own hours."))
+            self.check_access("write")
+            if any(line.task_id and line.task_id.sudo().project_id != line.project_id for line in self):
+                # a task of a hidden project could hide under a visible project, but
+                # a task the user cannot read in a followed project stays loggable
+                raise AccessError(self.env._("You can only log hours on a task of the same project."))
+            return res
+        return super().write(vals)
 
     def unlink(self):
         # sale reads the sale order lines of the hours on delete, which these users cannot read.
