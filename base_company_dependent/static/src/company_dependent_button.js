@@ -41,6 +41,15 @@ export class CompanyDependentButton extends Component {
         this.notification = useService("notification");
     }
 
+    /**
+     * Ajustes: el registro es transitorio y solo se aplica con el «Guardar»
+     * de la pantalla, que además de escribir los campos corre parámetros,
+     * grupos y módulos.
+     */
+    get isSettingsRecord() {
+        return this.props.record.resModel === "res.config.settings";
+    }
+
     get title() {
         if (this.props.isSpecific === undefined) {
             return _t("Values set here are company-specific. Click to manage.");
@@ -71,10 +80,28 @@ export class CompanyDependentButton extends Component {
         if (document.activeElement && document.activeElement !== document.body) {
             document.activeElement.blur();
         }
-        // Guardar el registro antes de abrir el diálogo (igual que las traducciones).
-        const saved = await this.props.record.save();
-        if (!saved) {
-            return;
+        if (this.isSettingsRecord) {
+            // Guardar acá aplicaría los ajustes a medias: `save()` escribe en
+            // res.company los related `company_id.*` y deja sin aplicar el
+            // resto (parámetros del sistema, grupos, módulos), que solo corre
+            // el «Guardar» de la pantalla. Si después se descarta, lo de la
+            // compañía ya quedó escrito. El diálogo lee y escribe res.company
+            // por su cuenta, así que no necesita el registro guardado.
+            if (await this.props.record.isDirty()) {
+                this.notification.add(
+                    _t(
+                        "This page has unsaved changes, which this dialog does not apply. " +
+                            "Save the page to apply them.",
+                    ),
+                    { type: "warning" },
+                );
+            }
+        } else {
+            // Guardar el registro antes de abrir el diálogo (igual que las traducciones).
+            const saved = await this.props.record.save();
+            if (!saved) {
+                return;
+            }
         }
         const { resModel, resId } = this.props.record;
         this.addDialog(CompanyDependentDialog, {

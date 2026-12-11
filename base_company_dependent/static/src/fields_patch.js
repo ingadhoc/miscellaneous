@@ -13,6 +13,7 @@
  */
 
 import { onWillStart, useState } from "@odoo/owl";
+import { user } from "@web/core/user";
 import { useService } from "@web/core/utils/hooks";
 import { patch } from "@web/core/utils/patch";
 import { BooleanField } from "@web/views/fields/boolean/boolean_field";
@@ -50,8 +51,13 @@ function makeCDPatch() {
         /**
          * True when the field is marked as company_dependent in the model,
          * OR when explicitly opted-in via field options.
+         *
+         * With a single company there is nothing to manage per company: the
+         * core hides its own indicator the same way (`form_label.js`), and
+         * showing the button would also fire the metadata RPC for nothing.
          */
         get isCompanyDependent() {
+            if (user.allowedCompanies.length <= 1) return false;
             const fieldDef = this.props.record?.fields?.[this.props.name];
             if (fieldDef?.company_dependent === true) return true;
             // Explicit opt-in via options="{'company_dependent_mode': 'orm'}"
@@ -69,13 +75,13 @@ function makeCDPatch() {
 
         /**
          * Fetches the isSpecific flag from the company_dependent service.
-         * The service batches all CD fields for the same record into a single
-         * SQL query and caches the result.
+         * The service joins the questions of the same tick — every field of
+         * every row of a list — into a single call, and caches the answer.
          */
         async _loadCDMeta() {
             const { resModel, resId } = this.props.record;
             if (!resId) return;
-            const meta = await this._cdService.getMetaForRecord(resModel, resId);
+            const meta = await this._cdService.getMetaForRecord(resModel, resId, [this.props.name]);
             this._cdState.isSpecific = meta[this.props.name] ?? false;
         },
     };

@@ -367,8 +367,16 @@
     <!-- Celda de valor de un campo para una compañía.
          Se llama con `field` y `row` en el contexto. -->
     <t t-name="base_company_dependent.CompanyDependentValueCell">
+        <!-- Solo lectura: la compañía no gestiona este valor -->
+        <t t-if="isReadonlyCell(field, row)">
+            <span class="o_cd_readonly text-muted" t-att-title="readonlyCellTitle">
+                <t t-esc="getDisplayValue(field, row)"/>
+                <i class="fa fa-lock ms-1"/>
+            </span>
+        </t>
+
         <!-- Many2One -->
-        <t t-if="field.field_type === 'many2one'">
+        <t t-elif="field.field_type === 'many2one'">
             <div t-att-class="{ 'o_cd_fallback': !isSpecificRow(field, row) }">
                 <AutoComplete
                     t-key="getAutoCompleteKey(field, row)"
@@ -516,7 +524,7 @@
                                                     t-if="!isSingleField &amp;&amp; field.can_reset !== false"
                                                     type="button"
                                                     class="btn btn-sm btn-outline-danger"
-                                                    t-att-disabled="!isSpecificRow(field, row)"
+                                                    t-att-disabled="!isSpecificRow(field, row) or isReadonlyCell(field, row)"
                                                     t-att-title="resetButtonTitle"
                                                     t-on-click="() => this.onResetRow(field, row)"
                                                 >
@@ -546,7 +554,7 @@
                                         <div class="d-flex gap-1 justify-content-center">
                                             <!-- Copy button: only visible when the company has children -->
                                             <button
-                                                t-if="row.has_children"
+                                                t-if="row.has_children and canCopyRow(row)"
                                                 type="button"
                                                 class="btn btn-sm btn-outline-primary o_cd_copy_btn"
                                                 t-att-title="copyButtonTitle"
@@ -560,7 +568,7 @@
                                                 t-if="isSingleField &amp;&amp; state.fields[0].can_reset !== false"
                                                 type="button"
                                                 class="btn btn-sm btn-outline-danger"
-                                                t-att-disabled="!isSpecificRow(state.fields[0], row)"
+                                                t-att-disabled="!isSpecificRow(state.fields[0], row) or isReadonlyCell(state.fields[0], row)"
                                                 t-att-title="resetButtonTitle"
                                                 t-on-click="() => this.onResetRow(state.fields[0], row)"
                                             >

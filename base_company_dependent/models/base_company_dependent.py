@@ -125,6 +125,33 @@ class BaseCompanyDependent(models.AbstractModel):
 
         return Domain.TRUE
 
+    def _get_company_domain(self, comodel_name, company):
+        """Parte de compañía del domain que se ofrece en un Many2one.
+
+        ``_check_company_domain`` solo significa algo cuando el comodelo dice
+        de qué compañía es cada registro. Los que usan ``company_ids`` en vez
+        de ``company_id`` (``account.account``) sobreescriben el método, así
+        que hay que aceptar los dos nombres: preguntando solo por
+        ``company_id`` esos comodelos quedan sin filtro y el diálogo ofrece
+        registros de otra compañía.
+        """
+        comodel = self.env[comodel_name]
+        if "company_id" not in comodel._fields and "company_ids" not in comodel._fields:
+            return Domain.TRUE
+        return Domain(comodel._check_company_domain(company))
+
+    def _get_selection_options(self, field, model_obj):
+        """``[(key, label)]`` de un campo selection, o None para otros tipos.
+
+        No varían por compañía: se calculan una vez por diálogo y se le pasan
+        a cada fila.
+        """
+        if field.type != "selection":
+            return None
+        if isinstance(field.selection, list):
+            return list(field.selection)
+        return [(k, str(v)) for k, v in field._description_selection(model_obj.env)]
+
     # ------------------------------------------------------------------
     # Detección de estrategia (JSON directo vs ORM puro)
     # ------------------------------------------------------------------
@@ -190,6 +217,8 @@ class BaseCompanyDependent(models.AbstractModel):
         :returns: tupla ``(target_model, target_field_name, target_id)``
         """
         field = self.env[res_model]._fields.get(field_name)
+        if not field:
+            raise ValueError(f"El campo '{field_name}' no existe en '{res_model}'.")
 
         # Estrategia B: auto-detección para res.config.settings related fields
         if field.related:
@@ -231,13 +260,28 @@ class BaseCompanyDependent(models.AbstractModel):
         modules override this to look at the settings of each company. Returning
         a falsy value means the cell has nothing to warn about.
 
-        ``record`` is the target record in ORM mode and an empty recordset of
-        the model in JSONB mode, so an override that needs the record must
-        check it is not empty.
+        ``record`` is the record the dialog was opened on, already resolved to
+        the model that holds the value.
         """
         return None
 
-    def _build_row_data_orm(self, field, record, company):  # noqa: C901
+    def _is_company_value_readonly(self, field, record, company):
+        """Hook: True when ``company`` must not get its own value for ``field``.
+
+        The dialog offers a cell for every company the user can see, and that
+        is wrong where the company does not manage the value itself — a branch
+        whose cost is the one of its parent, for instance: the cell would be
+        written and the module behind it would act on a value nobody meant to
+        set. The base module only knows the static ``readonly`` of the field;
+        bridge modules override this to answer per company.
+
+        A readonly cell is shown with its value but cannot be edited, and the
+        setters refuse it too: hiding it only in the client would leave the
+        RPC open.
+        """
+        return bool(field.readonly)
+
+    def _build_row_data_orm(self, field, record, company, selection_options=None):  # noqa: C901
         """Construye el dict de una fila usando lectura ORM pura (with_company).
 
         No accede a columnas JSONB; lee el valor a través del ORM estándar
@@ -264,7 +308,6 @@ class BaseCompanyDependent(models.AbstractModel):
         display_value = None
         fallback_value_id = None
         fallback_display_value = None
-        selection_options = None
 
         if field.type == "many2one":
             value_id = raw_val.id if raw_val else None
@@ -273,20 +316,16 @@ class BaseCompanyDependent(models.AbstractModel):
             fallback_display_value = base_val.display_name if base_val else None
 
         elif field.type == "selection":
-            selection_options = (
-                list(field.selection)
-                if isinstance(field.selection, list)
-                else [(k, str(v)) for k, v in field._description_selection(rec.env)]
-            )
+            options = selection_options or []
             value_id = raw_val
-            for key, label in selection_options:
+            for key, label in options:
                 if key == raw_val:
                     display_value = str(label)
                     break
             if display_value is None and raw_val is not None:
                 display_value = str(raw_val)
             fallback_value_id = base_val
-            for key, label in selection_options:
+            for key, label in options:
                 if key == base_val:
                     fallback_display_value = str(label)
                     break
@@ -322,23 +361,14 @@ class BaseCompanyDependent(models.AbstractModel):
             fallback_value_id = fb
             fallback_display_value = fb
 
-        # Para ORM mode, usamos heurística para is_specific: comparamos con
-        # la compañía base. Si difiere, lo consideramos específico.
-        # Para el campo real subyacente, intentamos leer el JSONB si es posible.
-        is_specific = self._check_orm_is_specific(record, field, company)
+        # Un target con JSONB nativo se desvía al camino JSON antes de llegar
+        # acá, así que en modo ORM no hay valor específico que distinguir.
+        is_specific = False
 
         row_domain = []
         if field.type == "many2one":
-            comodel = self.env[field.comodel_name]
             static_domain = self._get_field_static_domain(field, rec)
-            # Solo aplicar _check_company_domain cuando el comodelo tiene company_id
-            # como campo propio. Si tiene company_ids (One2many) pero no company_id,
-            # el default del ORM produce un dominio con company_id inválido.
-            if "company_id" in comodel._fields:
-                company_domain = Domain(comodel._check_company_domain(company))
-                row_domain = list(static_domain & company_domain)
-            else:
-                row_domain = list(static_domain)
+            row_domain = list(static_domain & self._get_company_domain(field.comodel_name, company))
 
         row = {
             "company_id": company.id,
@@ -350,9 +380,8 @@ class BaseCompanyDependent(models.AbstractModel):
             "fallback_display_value": fallback_display_value,
             "domain": row_domain,
             "warning": self._get_company_value_warning(field, record, company),
+            "readonly": self._is_company_value_readonly(field, record, company),
         }
-        if selection_options is not None:
-            row["selection_options"] = selection_options
         return row
 
     def _check_orm_is_specific(self, record, field, company):
@@ -382,6 +411,23 @@ class BaseCompanyDependent(models.AbstractModel):
     def _raise_not_manageable(self):
         raise UserError(self.env._("This value cannot be managed per company from here. Switch company to edit it."))
 
+    def _is_company_scoped_target(self, target_model, target_field):
+        """True when writing ``target_field`` once per company means something.
+
+        Either the target is ``res.company``, where each company is its own
+        record, or the field itself varies with the company. Any other target
+        resolves to a single record — a related that goes through a Many2one
+        that is not the company, or one that falls back to the origin record
+        because its chain crosses a One2many — and the dialog would write it
+        once per company, leaving only the last one.
+        """
+        if target_model == "res.company":
+            return True
+        field = self.env[target_model]._fields.get(target_field)
+        if not field:
+            return False
+        return bool(field.company_dependent) or self._depends_on_company(field)
+
     def _check_orm_target(self, target_model, target_field, target_id):
         """Refuse targets the dialog cannot persist per company.
 
@@ -389,6 +435,8 @@ class BaseCompanyDependent(models.AbstractModel):
         """
         Target = self.env[target_model]
         if Target._transient:
+            self._raise_not_manageable()
+        if not self._is_company_scoped_target(target_model, target_field):
             self._raise_not_manageable()
         if not Target.browse(target_id).exists():
             raise MissingError(self.env._("The record to edit no longer exists."))
@@ -410,14 +458,19 @@ class BaseCompanyDependent(models.AbstractModel):
             return False
         if target_model not in self.env:
             return False
-        target = self.env[target_model]
-        if target._transient or target_field not in target._fields:
+        if target_field not in self.env[target_model]._fields:
             return False
         try:
             self.env["ir.model.access"].check(target_model, "read")
         except AccessError:
             return False
-        return bool(target.browse(target_id).exists())
+        # La misma guarda que el camino real, para no ofrecer un botón que
+        # después se niega a abrir.
+        try:
+            self._check_orm_target(target_model, target_field, target_id)
+        except (UserError, MissingError):
+            return False
+        return True
 
     def _set_values_orm(self, res_model, res_id, field_name, values_dict):
         """Escribe valores por compañía usando ORM con with_company.
@@ -488,26 +541,20 @@ class BaseCompanyDependent(models.AbstractModel):
                 skipped.append({"id": company_id, "name": company.name, "reason": "reset not supported"})
                 continue
 
+            # Para res.company cada compañía ES un registro distinto;
+            # with_company no cambia el record.id, solo el contexto.
+            if target_model == "res.company":
+                rec = self.env["res.company"].browse(company_id)
+            else:
+                rec = record.with_company(company)
+
+            if self._is_company_value_readonly(target_field_obj, rec, company):
+                skipped.append({"id": company_id, "name": company.name, "reason": "read-only for this company"})
+                continue
+
             try:
                 with self.env.cr.savepoint():
-                    # Para res.company cada compañía ES un registro distinto;
-                    # with_company no cambia el record.id, solo el contexto.
-                    if target_model == "res.company":
-                        rec = self.env["res.company"].browse(company_id)
-                    else:
-                        rec = record.with_company(company)
-                    before = rec[target_field]
                     rec.write({target_field: value})
-                    after = rec[target_field]
-                    _logger.debug(
-                        "[CD ORM SET] wrote company=%s rec=%s.%s=%s (before=%r after=%r)",
-                        company.name,
-                        rec._name,
-                        rec.id,
-                        value,
-                        before,
-                        after,
-                    )
                 saved.append(company_id)
             except (ValidationError, UserError) as exc:
                 reason = exc.args[0] if exc.args else str(exc)
@@ -570,12 +617,12 @@ class BaseCompanyDependent(models.AbstractModel):
         result.sort(key=lambda r: (r["level"], r["parent_id"] or 0, r["id"]))
         return result
 
-    def _build_row_data(self, field, model_obj, company, raw_json):  # noqa: C901
+    def _build_row_data(self, field, record, company, raw_json, selection_options=None):  # noqa: C901
         """Construye el dict de datos de una fila (compañía) para el diálogo."""
         company_key = str(company.id)
         is_specific = company_key in raw_json
 
-        model_with_company = model_obj.with_company(company)
+        model_with_company = record.with_company(company)
         try:
             fallback_rec = field.get_company_dependent_fallback(model_with_company)
             fallback_value = field.convert_to_write(fallback_rec, model_with_company)
@@ -588,7 +635,6 @@ class BaseCompanyDependent(models.AbstractModel):
         display_value = None
         fallback_value_id = None
         fallback_display_value = None
-        selection_options = None
 
         if field.type == "many2one":
             if fallback_value:
@@ -607,16 +653,11 @@ class BaseCompanyDependent(models.AbstractModel):
                 display_value = fallback_display_value
 
         elif field.type == "selection":
-            # Calculamos las opciones y el label del valor actual
-            selection_options = (
-                list(field.selection)
-                if isinstance(field.selection, list)
-                else [(k, str(v)) for k, v in field._description_selection(model_with_company.env)]
-            )
+            options = selection_options or []
             raw_val = raw_json.get(company_key, fallback_value)
             value_id = raw_val
             # Buscar el label
-            for key, label in selection_options:
+            for key, label in options:
                 if key == raw_val:
                     display_value = str(label)
                     break
@@ -625,7 +666,7 @@ class BaseCompanyDependent(models.AbstractModel):
             # Fallback label
             if fallback_value is not None:
                 fallback_value_id = fallback_value
-                for key, label in selection_options:
+                for key, label in options:
                     if key == fallback_value:
                         fallback_display_value = str(label)
                         break
@@ -670,15 +711,10 @@ class BaseCompanyDependent(models.AbstractModel):
 
         row_domain = []
         if field.type == "many2one":
-            comodel = self.env[field.comodel_name]
-            static_domain = self._get_field_static_domain(field, model_obj)
-            if "company_id" in comodel._fields:
-                company_domain = Domain(comodel._check_company_domain(company))
-                row_domain = list(static_domain & company_domain)
-            else:
-                row_domain = list(static_domain)
+            static_domain = self._get_field_static_domain(field, record)
+            row_domain = list(static_domain & self._get_company_domain(field.comodel_name, company))
 
-        row = {
+        return {
             "company_id": company.id,
             "company_name": company.name,
             "is_specific": is_specific,
@@ -687,11 +723,9 @@ class BaseCompanyDependent(models.AbstractModel):
             "fallback_value_id": fallback_value_id,
             "fallback_display_value": fallback_display_value,
             "domain": row_domain,
-            "warning": self._get_company_value_warning(field, model_obj, company),
+            "warning": self._get_company_value_warning(field, record, company),
+            "readonly": self._is_company_value_readonly(field, record, company),
         }
-        if selection_options is not None:
-            row["selection_options"] = selection_options
-        return row
 
     @api.model
     def get_company_dependent_values(self, res_model, res_id, field_name, mode=None):
@@ -722,7 +756,8 @@ class BaseCompanyDependent(models.AbstractModel):
         """Implementación JSONB directa del getter de valores por compañía."""
         self.env["ir.model.access"].check(res_model, "read")
         model_obj = self.env[res_model]
-        model_obj.browse(res_id).check_access("read")
+        record = model_obj.browse(res_id)
+        record.check_access("read")
         field = model_obj._fields.get(field_name)
 
         if not field or not field.company_dependent:
@@ -732,10 +767,11 @@ class BaseCompanyDependent(models.AbstractModel):
 
         # Mapa compañía_id → metadatos de jerarquía
         hierarchy = {h["id"]: h for h in self._get_accessible_companies_hierarchy()}
+        selection_options = self._get_selection_options(field, model_obj)
 
         values = []
         for company in self.env.companies:
-            row = self._build_row_data(field, model_obj, company, raw_json)
+            row = self._build_row_data(field, record, company, raw_json, selection_options)
             hier = hierarchy.get(company.id, {})
             row["parent_id"] = hier.get("parent_id")
             row["level"] = hier.get("level", 1)
@@ -747,19 +783,6 @@ class BaseCompanyDependent(models.AbstractModel):
         values.sort(key=lambda r: (r["level"], r.get("parent_id") or 0, r["company_id"]))
 
         comodel_name = field.comodel_name if field.type == "many2one" else None
-
-        # Opciones de selection globales (idénticas para todas las compañías, se
-        # calculan una sola vez aquí para evitar trabajo repetido en _build_row_data)
-        selection_options = None
-        if field.type == "selection":
-            selection_options = (
-                list(field.selection)
-                if isinstance(field.selection, list)
-                else [(k, str(v)) for k, v in field._description_selection(model_obj.env)]
-            )
-            # Limpiar las selection_options que _build_row_data pudo haber añadido
-            for r in values:
-                r.pop("selection_options", None)
 
         return {
             "values": values,
@@ -804,6 +827,7 @@ class BaseCompanyDependent(models.AbstractModel):
 
         # Lectura ORM pura
         hierarchy = {h["id"]: h for h in self._get_accessible_companies_hierarchy()}
+        selection_options = self._get_selection_options(target_field_obj, self.env[target_model])
 
         values = []
         for company in self.env.companies:
@@ -814,7 +838,7 @@ class BaseCompanyDependent(models.AbstractModel):
                 record_for_company = self.env["res.company"].browse(company.id)
             else:
                 record_for_company = target_record
-            row = self._build_row_data_orm(target_field_obj, record_for_company, company)
+            row = self._build_row_data_orm(target_field_obj, record_for_company, company, selection_options)
             hier = hierarchy.get(company.id, {})
             row["parent_id"] = hier.get("parent_id")
             row["level"] = hier.get("level", 1)
@@ -825,16 +849,6 @@ class BaseCompanyDependent(models.AbstractModel):
         values.sort(key=lambda r: (r["level"], r.get("parent_id") or 0, r["company_id"]))
 
         comodel_name = target_field_obj.comodel_name if target_field_obj.type == "many2one" else None
-
-        selection_options = None
-        if target_field_obj.type == "selection":
-            selection_options = (
-                list(target_field_obj.selection)
-                if isinstance(target_field_obj.selection, list)
-                else [(k, str(v)) for k, v in target_field_obj._description_selection(model_obj.env)]
-            )
-            for r in values:
-                r.pop("selection_options", None)
 
         return {
             "values": values,
@@ -862,16 +876,10 @@ class BaseCompanyDependent(models.AbstractModel):
             return []
 
         company = self.env["res.company"].browse(company_id)
-        comodel = self.env[field.comodel_name]
 
         # _get_field_static_domain maneja dominios string, list y callable
         static_domain = self._get_field_static_domain(field, model_obj)
-        if "company_id" in comodel._fields:
-            company_domain = Domain(comodel._check_company_domain(company))
-            effective = static_domain & company_domain
-        else:
-            effective = static_domain
-        return list(effective)
+        return list(static_domain & self._get_company_domain(field.comodel_name, company))
 
     @api.model
     def set_company_dependent_values(self, res_model, res_id, field_name, values_dict, mode=None):
@@ -931,6 +939,9 @@ class BaseCompanyDependent(models.AbstractModel):
         for company_id_str, value in values_dict.items():
             company_id = int(company_id_str)
             company = self.env["res.company"].browse(company_id)
+            if self._is_company_value_readonly(field, record, company):
+                skipped.append({"id": company_id, "name": company.name, "reason": "read-only for this company"})
+                continue
             record_with_company = record.with_company(company)
 
             try:
@@ -1068,41 +1079,66 @@ class BaseCompanyDependent(models.AbstractModel):
         }
 
     @api.model
-    def get_company_dependent_meta(self, res_model, res_id):
-        """Retorna un dict ``{field_name: is_specific}`` para todos los campos
-        company_dependent del modelo, indicando si la compañía actual tiene un
-        valor explícito en el JSON.
+    def get_company_dependent_meta(self, res_model, res_id, field_names=None):
+        """Retorna un dict ``{field_name: is_specific}`` indicando si la
+        compañía actual tiene un valor explícito para cada campo.
 
-        Usa una sola query SQL para no generar N+1 consultas.
-        También detecta campos ORM-mode (computed con depends_context('company'))
-        y los incluye usando heurística.
+        :param field_names: limita la respuesta a esos campos. El cliente pide
+            los que dibujó: resolver todos los campos company_dependent del
+            modelo cuesta un contexto de compañía por campo y por registro, y
+            en una lista eso se paga por fila.
+        """
+        return self.get_company_dependent_meta_multi(res_model, [res_id], field_names).get(res_id, {})
+
+    @api.model
+    def get_company_dependent_meta_multi(self, res_model, res_ids, field_names=None):
+        """Lo mismo que ``get_company_dependent_meta`` para varios registros.
+
+        Una lista pregunta por una fila por registro: juntarlas deja la
+        pantalla en una llamada y una query, en vez de una por fila.
+
+        :returns: ``{res_id: {field_name: is_specific}}``.
         """
         self.env["ir.model.access"].check(res_model, "read")
         model_obj = self.env[res_model]
         company_key = str(self.env.company.id)
-        result = {}
+        wanted = set(field_names) if field_names else None
+        res_ids = [res_id for res_id in (res_ids or []) if res_id]
+        result = {res_id: {} for res_id in res_ids}
+        if not res_ids:
+            return result
 
-        # Campos CD nativos (JSONB)
-        cd_fields = [name for name, f in model_obj._fields.items() if f.company_dependent and f.store]
+        def is_wanted(name):
+            return wanted is None or name in wanted
+
+        # Campos CD nativos (JSONB): una sola query para todos los registros.
+        cd_fields = [
+            name for name, f in model_obj._fields.items() if f.company_dependent and f.store and is_wanted(name)
+        ]
         if cd_fields:
             self.env.cr.execute(
-                sql.SQL("SELECT {cols} FROM {table} WHERE id = %s").format(
+                sql.SQL("SELECT id, {cols} FROM {table} WHERE id IN %s").format(
                     cols=sql.SQL(", ").join(sql.Identifier(f) for f in cd_fields),
                     table=sql.Identifier(model_obj._table),
                 ),
-                (res_id,),
+                (tuple(res_ids),),
             )
-            row = self.env.cr.fetchone()
-            if row:
-                result.update({field_name: (company_key in (row[i] or {})) for i, field_name in enumerate(cd_fields)})
+            for row in self.env.cr.fetchall():
+                result[row[0]] = {
+                    field_name: (company_key in (row[i + 1] or {})) for i, field_name in enumerate(cd_fields)
+                }
 
         # Campos ORM-mode: computed con depends_context('company')
         # Only True values are reported: the client reads a missing key as False.
-        record = model_obj.browse(res_id)
-        for name, f in model_obj._fields.items():
-            if name in result or not self._depends_on_company(f):
-                continue
-            if self._check_orm_is_specific(record, f, self.env.company):
-                result[name] = True
+        orm_fields = [
+            f
+            for name, f in model_obj._fields.items()
+            if name not in cd_fields and is_wanted(name) and self._depends_on_company(f)
+        ]
+        if orm_fields:
+            for record in model_obj.browse(res_ids):
+                for field in orm_fields:
+                    if self._check_orm_is_specific(record, field, self.env.company):
+                        result[record.id][field.name] = True
 
         return result

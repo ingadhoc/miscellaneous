@@ -26,11 +26,18 @@ class TesterModelMixin:
 
     MODEL = "company.dependent.tester"
     SETTINGS_MODEL = "company.dependent.settings.tester"
+    SHARED_TARGET_MODEL = "company.dependent.shared.target"
 
     @classmethod
     def _register_test_model(cls):
         from . import company_dependent_models
 
+        # The comodel goes first: the tester points a Many2one at it.
+        cls._add_test_model(
+            company_dependent_models.CompanyDependentSharedTarget,
+            cls.SHARED_TARGET_MODEL,
+            "company_dependent_shared_target_test",
+        )
         cls._add_test_model(company_dependent_models.CompanyDependentTester, cls.MODEL, "company_dependent_tester_test")
 
     @classmethod
