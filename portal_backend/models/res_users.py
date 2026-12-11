@@ -31,7 +31,7 @@ class ResUsers(models.Model):
         string="Advanced Portal Access",
         compute="_compute_portal_advanced_group_ids",
         inverse="_inverse_portal_advanced_group_ids",
-        domain=lambda self: [("privilege_id.category_id", "=", self._portal_advanced_category().id)]
+        domain=lambda self: [("privilege_id.category_id", "child_of", self._portal_advanced_category().id)]
         if self._portal_advanced_category()
         else [("id", "=", False)],
         help="Backend features a Portal Backend user can access (timesheets, holidays, ...). "
