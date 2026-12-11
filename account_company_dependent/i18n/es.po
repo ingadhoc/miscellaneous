@@ -1,0 +1,42 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* account_company_dependent
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0+e\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-10 17:11+0000\n"
+"PO-Revision-Date: 2026-12-10 17:11+0000\n"
+"Last-Translator: \n"
+"Language-Team: Spanish\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: account_company_dependent
+#. odoo-python
+#: code:addons/account_company_dependent/models/base_company_dependent.py:0
+msgid ""
+"%s does not use credit limits, so this value will be ignored. Enable them in"
+" Accounting Settings of that company."
+msgstr ""
+"%s no usa límites de crédito, por lo que este valor se va a ignorar. "
+"Actívelos en los Ajustes de Contabilidad de esa compañía."
+
+#. module: account_company_dependent
+#: model:ir.model.fields,field_description:account_company_dependent.field_base_company_dependent__display_name
+msgid "Display Name"
+msgstr "Nombre para mostrar"
+
+#. module: account_company_dependent
+#: model:ir.model,name:account_company_dependent.model_base_company_dependent
+msgid "Helpers para campos company_dependent"
+msgstr "Helpers para campos company_dependent"
+
+#. module: account_company_dependent
+#: model:ir.model.fields,field_description:account_company_dependent.field_base_company_dependent__id
+msgid "ID"
+msgstr "ID"

@@ -89,6 +89,15 @@ El widget se inyecta automáticamente en los siguientes tipos de campo cuando
 * ``Boolean``
 * ``Selection``
 * ``Date`` / ``DateTime``
+* ``Text``
+* ``Html`` (vía el módulo puente ``html_company_dependent``, que se instala
+  solo: ``HtmlField`` vive en ``html_editor`` y este módulo depende solo de
+  ``base`` y ``web``)
+
+En el diálogo, un ``Text`` se edita en un ``textarea`` y un ``Html`` en el
+editor de Odoo, con su barra flotante: negrita, cursiva, listas, enlaces.
+El editor lo pone ``html_company_dependent``; sin ese módulo la celda del
+``Html`` queda como ``textarea`` con el código fuente.
 
 También aplica por *opt-in* explícito vía
 ``options="{'company_dependent_mode': 'orm'}"`` para campos computed/related
@@ -150,8 +159,10 @@ Frontend (OWL)
   ``get_company_dependent_meta`` para todos los campos CD de un formulario.
 * **Patches** sobre ``Many2OneField``, ``CharField``, ``IntegerField``,
   ``FloatField``, ``MonetaryField``, ``BooleanField``, ``SelectionField``,
-  ``DateTimeField`` (vía ``fields_patch.js``): inyectan
-  ``CompanyDependentButton`` y aplican la clase ``o_cd_fallback``.
+  ``DateTimeField`` y ``TextField`` (vía ``fields_patch.js``): inyectan
+  ``CompanyDependentButton`` y aplican la clase ``o_cd_fallback``. El factory
+  ``makeCDPatch()`` se exporta para que ``html_company_dependent`` patchee
+  ``HtmlField`` con el mismo mixin.
 * **Patch** sobre ``Setting`` / ``SearchableSetting`` (``settings_patch.js``):
   reemplaza el icono estático por el botón interactivo en
   ``res.config.settings``.

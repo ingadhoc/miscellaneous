@@ -305,11 +305,13 @@ class BaseCompanyDependent(models.AbstractModel):
             fallback_value_id = bool(base_val) if base_val is not None else False
             fallback_display_value = str(fallback_value_id)
 
-        elif field.type in ("char", "text"):
-            value_id = raw_val
-            display_value = raw_val or ""
-            fallback_value_id = base_val
-            fallback_display_value = base_val or ""
+        elif field.type in ("char", "text", "html"):
+            # Html values come back as Markup; the dialog edits the source, so
+            # they travel as plain strings.
+            value_id = str(raw_val) if raw_val else raw_val
+            display_value = str(raw_val) if raw_val else ""
+            fallback_value_id = str(base_val) if base_val else base_val
+            fallback_display_value = str(base_val) if base_val else ""
 
         elif field.type == "date":
             if hasattr(raw_val, "isoformat"):
@@ -648,12 +650,14 @@ class BaseCompanyDependent(models.AbstractModel):
             fallback_value_id = bool(fallback_value) if fallback_value is not None else False
             fallback_display_value = str(fallback_value_id)
 
-        elif field.type in ("char", "text"):
+        elif field.type in ("char", "text", "html"):
             raw_val = raw_json[company_key] if is_specific else fallback_value
-            value_id = raw_val
-            display_value = raw_val or ""
-            fallback_value_id = fallback_value
-            fallback_display_value = fallback_value or ""
+            # Html values come back as Markup; the dialog edits the source, so
+            # they travel as plain strings.
+            value_id = str(raw_val) if raw_val else raw_val
+            display_value = str(raw_val) if raw_val else ""
+            fallback_value_id = str(fallback_value) if fallback_value else fallback_value
+            fallback_display_value = str(fallback_value) if fallback_value else ""
 
         elif field.type == "date":
             raw_val = raw_json[company_key] if is_specific else fallback_value
