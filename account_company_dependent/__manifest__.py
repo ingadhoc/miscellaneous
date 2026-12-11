@@ -19,7 +19,7 @@
 ##############################################################################
 {
     "name": "Account Company Dependent UX",
-    "version": "20.0.1.1.0",
+    "version": "20.0.1.2.0",
     "category": "Accounting/Accounting",
     "summary": "Warn when a per-company credit limit will not be applied",
     "author": "ADHOC SA",
