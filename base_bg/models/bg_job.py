@@ -5,7 +5,7 @@
 import logging
 from datetime import timedelta
 
-from markupsafe import Markup
+from markupsafe import Markup, escape
 from odoo import _, api, fields, models, tools
 from odoo.exceptions import UserError, ValidationError
 
@@ -252,7 +252,7 @@ class BgJob(models.Model):
         )
 
     def fail(self, error_message: str):
-        """Mark the job as failed with an error message."""
+        """Mark the job as failed with an error message and notify its creator."""
         self.write(
             {
                 "state": "failed",
@@ -260,6 +260,15 @@ class BgJob(models.Model):
                 "error_message": error_message,
             }
         )
+        # escape() makes the template Markup and escapes the job name and the error (not HTML).
+        message = escape(_("Job %s failed: %s")) % (self._get_html_link(title=self.name), error_message)
+        # exists(): the job can outlive its records, and a link to a deleted record raises.
+        record_ids = (self.kwargs_json or {}).get("_record_ids") or []
+        records = self.env[self.model].browse(record_ids).exists()
+        if records:
+            links = [record._get_html_link() for record in records]
+            message += Markup("<br/>") + escape(_("Related records: %s")) % Markup(", ").join(links)
+        self._notify_user(message)
 
     def cancel(self, message: str | None = None):
         """Cancel the jobs received."""
@@ -379,7 +388,5 @@ class BgJob(models.Model):
             ]
         )
         for job in jobs:
+            # No notification here: if the job fails permanently, fail() already notifies the user.
             job._handle_job_error(_("Job timed out"))
-            if job.state == "failed":
-                message = _("Job %s timed out") % job._get_html_link(title=job.name)
-                job._notify_user(message)
