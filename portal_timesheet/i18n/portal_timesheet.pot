@@ -163,3 +163,8 @@ msgstr ""
 #: code:addons/portal_timesheet/models/account_analytic_line.py:0
 msgid "You can only log your own hours."
 msgstr ""
+
+#. module: portal_timesheet
+#: code:addons/portal_timesheet/models/account_analytic_line.py:0
+msgid "You can only log hours on a task of the same project."
+msgstr ""

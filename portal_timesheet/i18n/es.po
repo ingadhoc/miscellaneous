@@ -170,3 +170,8 @@ msgstr "Usuario"
 #: code:addons/portal_timesheet/models/account_analytic_line.py:0
 msgid "You can only log your own hours."
 msgstr "Sólo puede registrar sus propias horas."
+
+#. module: portal_timesheet
+#: code:addons/portal_timesheet/models/account_analytic_line.py:0
+msgid "You can only log hours on a task of the same project."
+msgstr "Solo puedes registrar horas en una tarea del mismo proyecto."

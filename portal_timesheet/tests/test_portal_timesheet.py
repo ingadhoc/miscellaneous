@@ -178,6 +178,17 @@ class TestPortalTimesheet(TransactionCase):
         with self.subTest("still logs own hours on a followed project"):
             line = Line.create({"name": "My hours", "project_id": self.project.id, "unit_amount": 1})
             self.assertEqual(line.employee_id, self.employee)
+        with self.subTest("logs hours on a task they cannot read in a followed project"):
+            old_task = self.env["project.task"].create({"name": "Old", "project_id": self.project.id})
+            line = Line.create(
+                {
+                    "name": "My hours",
+                    "project_id": self.project.id,
+                    "task_id": old_task.id,
+                    "unit_amount": 1,
+                }
+            )
+            self.assertEqual(line.task_id.id, old_task.id)
 
     def test_portal_user_cannot_move_hours_into_a_validated_period(self):
         """The write runs as superuser, but the validated period checks are business
