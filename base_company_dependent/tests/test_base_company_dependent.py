@@ -323,6 +323,67 @@ class TestBaseCompanyDependent(TesterModelMixin, TransactionCase):
         self.assertTrue(result)
 
     # ------------------------------------------------------------------
+    # Text / Html fields  (tester model: note, body)
+    # ------------------------------------------------------------------
+
+    def test_text_value_roundtrips_per_company(self):
+        """A Text field reads and writes one value per company, same as a Char."""
+        tester = self.env[self.MODEL].create({"name": "CD Text"})
+        self.helper.set_company_dependent_values(
+            self.MODEL,
+            tester.id,
+            "note",
+            {
+                str(self.company_1.id): "nota uno\nsegunda línea",
+                str(self.company_2.id): "nota dos",
+            },
+        )
+
+        result = self.helper.get_company_dependent_values(self.MODEL, tester.id, "note")
+        self.assertEqual(result["field_type"], "text")
+        rows = {row["company_id"]: row for row in result["values"]}
+        self.assertEqual(rows[self.company_1.id]["display_value"], "nota uno\nsegunda línea")
+        self.assertEqual(rows[self.company_2.id]["display_value"], "nota dos")
+        self.assertTrue(rows[self.company_1.id]["is_specific"])
+
+    def test_html_value_roundtrips_per_company(self):
+        """An Html field travels as plain source, not as Markup: the dialog
+        edits it in a textarea and the payload goes out as JSON."""
+        tester = self.env[self.MODEL].create({"name": "CD Html"})
+        self.helper.set_company_dependent_values(
+            self.MODEL,
+            tester.id,
+            "body",
+            {str(self.company_1.id): "<p>uno</p>"},
+        )
+
+        result = self.helper.get_company_dependent_values(self.MODEL, tester.id, "body")
+        self.assertEqual(result["field_type"], "html")
+        rows = {row["company_id"]: row for row in result["values"]}
+        self.assertEqual(rows[self.company_1.id]["display_value"], "<p>uno</p>")
+        self.assertIs(type(rows[self.company_1.id]["display_value"]), str)
+        self.assertTrue(rows[self.company_1.id]["is_specific"])
+        self.assertFalse(rows[self.company_2.id]["is_specific"])
+
+    def test_text_reset_restores_the_fallback(self):
+        """RESET drops the company key, so the row goes back to the default."""
+        tester = self.env[self.MODEL].create({"name": "CD Text reset"})
+        self.helper.set_company_dependent_values(self.MODEL, tester.id, "note", {str(self.company_1.id): "temporal"})
+        self.helper.set_company_dependent_values(self.MODEL, tester.id, "note", {str(self.company_1.id): "RESET"})
+
+        result = self.helper.get_company_dependent_values(self.MODEL, tester.id, "note")
+        rows = {row["company_id"]: row for row in result["values"]}
+        self.assertFalse(rows[self.company_1.id]["is_specific"])
+
+    def test_empty_html_value_does_not_become_the_string_none(self):
+        """An empty value must stay empty: str(None) in the display would show
+        up as literal text in the dialog's textarea."""
+        tester = self.env[self.MODEL].create({"name": "CD Html empty"})
+        result = self.helper.get_company_dependent_values(self.MODEL, tester.id, "body")
+        for row in result["values"]:
+            self.assertEqual(row["display_value"], "")
+
+    # ------------------------------------------------------------------
     # get_company_dependent_meta
     # ------------------------------------------------------------------
 

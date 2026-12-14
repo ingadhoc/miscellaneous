@@ -122,7 +122,7 @@ msgstr "Nombre para mostrar"
 #. module: account_company_dependent
 #: model:ir.model,name:account_company_dependent.model_base_company_dependent
 msgid "Helpers para campos company_dependent"
-msgstr ""
+msgstr "Helpers para campos company_dependent"
 
 #. module: account_company_dependent
 #: model:ir.model.fields,field_description:account_company_dependent.field_base_company_dependent__id

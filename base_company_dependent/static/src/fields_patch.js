@@ -26,6 +26,7 @@ import { IntegerField } from "@web/views/fields/integer/integer_field";
 import { Many2OneField } from "@web/views/fields/many2one/many2one_field";
 import { MonetaryField } from "@web/views/fields/monetary/monetary_field";
 import { SelectionField } from "@web/views/fields/selection/selection_field";
+import { TextField } from "@web/views/fields/text/text_field";
 import { CompanyDependentButton } from "./company_dependent_button";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -36,9 +37,12 @@ import { CompanyDependentButton } from "./company_dependent_button";
  * Returns the patch object to apply to a field prototype.
  * Hooks (useService / proxy) are always called unconditionally to comply
  * with OWL's hook ordering rules.
+ *
+ * Exported so bridge modules can patch field types that live outside `web`
+ * (e.g. `html_company_dependent` for the editor's HtmlField).
  */
 
-function makeCDPatch() {
+export function makeCDPatch() {
     return {
         setup() {
             super.setup();
@@ -103,6 +107,7 @@ const FIELDS = [
     MonetaryField,
     BooleanField,
     DateTimeField,
+    TextField,
 ];
 
 for (const FieldComponent of FIELDS) {
@@ -151,3 +156,4 @@ FloatField.template = "base_company_dependent.FloatField";
 MonetaryField.template = "base_company_dependent.MonetaryField";
 BooleanField.template = "base_company_dependent.BooleanField";
 DateTimeField.template = "base_company_dependent.DateTimeField";
+TextField.template = "base_company_dependent.TextField";
