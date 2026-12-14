@@ -899,3 +899,32 @@ class TestBaseCompanyDependent(TesterModelMixin, TransactionCase):
 
     def test_meta_multi_empty_ids(self):
         self.assertEqual(self.helper.get_company_dependent_meta_multi("res.partner", [], ["barcode"]), {})
+
+    # ------------------------------------------------------------------
+    # Field groups: the JSONB is read by SQL, which skips them
+    # ------------------------------------------------------------------
+
+    def test_values_and_meta_respect_the_groups_of_the_field(self):
+        """A value restricted to a group, like ``credit_limit``, stays hidden
+        from an internal user without it, per company and in the metadata."""
+        tester = self.env[self.MODEL].create({"name": "CD Secret"})
+        self.helper._write_raw_json(
+            self.env[self.MODEL]._table, "secret_code", tester.id, {str(self.company_1.id): "S1"}
+        )
+        internal_user = self.env["res.users"].create(
+            {
+                "name": "CD Internal User",
+                "login": "cd_internal_user",
+                "group_ids": [(6, 0, [self.env.ref("base.group_user").id])],
+                "company_ids": [(6, 0, (self.company_1 | self.company_2).ids)],
+            }
+        )
+        helper = self.helper.with_user(internal_user)
+        for mode in ("json", "orm"):
+            with self.subTest(mode=mode), self.assertRaises(AccessError):
+                helper.get_company_dependent_values(self.MODEL, tester.id, "secret_code", mode=mode)
+        self.assertNotIn("secret_code", helper.get_company_dependent_meta(self.MODEL, tester.id))
+
+        result = self.helper.get_company_dependent_values(self.MODEL, tester.id, "secret_code")
+        rows = {row["company_id"]: row for row in result["values"]}
+        self.assertEqual(rows[self.company_1.id]["display_value"], "S1")

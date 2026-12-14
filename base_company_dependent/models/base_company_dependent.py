@@ -766,6 +766,8 @@ class BaseCompanyDependent(models.AbstractModel):
 
         if not field or not field.company_dependent:
             raise ValueError(f"El campo '{field_name}' en '{res_model}' no es company_dependent.")
+        # The JSONB is read by SQL below, which skips the groups of the field.
+        model_obj._check_field_access(field, "read")
 
         raw_json = self._get_raw_json(model_obj._table, field_name, res_id)
 
@@ -808,6 +810,7 @@ class BaseCompanyDependent(models.AbstractModel):
         field = model_obj._fields.get(field_name)
         if not field:
             raise ValueError(f"El campo '{field_name}' no existe en '{res_model}'.")
+        model_obj._check_field_access(field, "read")
 
         # Resolver target real para lectura
         target_model, target_field, target_id = self._resolve_orm_target(res_model, res_id, field_name)
@@ -823,6 +826,7 @@ class BaseCompanyDependent(models.AbstractModel):
             target_id,
         )
         target_field_obj = self.env[target_model]._fields.get(target_field)
+        self.env[target_model]._check_field_access(target_field_obj, "read")
         target_record = self.env[target_model].browse(target_id)
 
         # Si el target tiene JSONB nativo, delegamos la lectura al path JSON
@@ -1117,7 +1121,9 @@ class BaseCompanyDependent(models.AbstractModel):
 
         # Campos CD nativos (JSONB): una sola query para todos los registros.
         cd_fields = [
-            name for name, f in model_obj._fields.items() if f.company_dependent and f.store and is_wanted(name)
+            name
+            for name, f in model_obj._fields.items()
+            if f.company_dependent and f.store and is_wanted(name) and model_obj._has_field_access(f, "read")
         ]
         if cd_fields:
             self.env.cr.execute(
@@ -1137,7 +1143,10 @@ class BaseCompanyDependent(models.AbstractModel):
         orm_fields = [
             f
             for name, f in model_obj._fields.items()
-            if name not in cd_fields and is_wanted(name) and self._depends_on_company(f)
+            if name not in cd_fields
+            and is_wanted(name)
+            and self._depends_on_company(f)
+            and model_obj._has_field_access(f, "read")
         ]
         if orm_fields:
             for record in model_obj.browse(res_ids):
