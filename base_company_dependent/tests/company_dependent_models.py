@@ -39,6 +39,8 @@ class CompanyDependentTester(models.Model):
     company_color = fields.Char(related="company_id.primary_color", readonly=False)
     # A company_dependent value nobody is allowed to edit from the dialog.
     locked_code = fields.Char(company_dependent=True, readonly=True)
+    # A company_dependent value restricted to a group, like credit_limit.
+    secret_code = fields.Char(company_dependent=True, groups="base.group_system")
     # A Many2one whose comodel says its companies with company_ids.
     shared_target_id = fields.Many2one("company.dependent.shared.target", company_dependent=True)
     # Related chains the dialog cannot write once per company: one lands on a
