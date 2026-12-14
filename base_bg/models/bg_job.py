@@ -5,12 +5,13 @@
 import logging
 import random
 from datetime import timedelta
+from functools import partial
 
 import psycopg2
 from markupsafe import Markup, escape
 from odoo import _, api, fields, models, tools
 from odoo.exceptions import UserError, ValidationError
-from odoo.service.model import PG_CONCURRENCY_EXCEPTIONS_TO_RETRY
+from odoo.service.model import PG_CONCURRENCY_EXCEPTIONS_TO_RETRY, retrying
 from odoo.tools import SQL
 
 _logger = logging.getLogger(__name__)
@@ -241,8 +242,8 @@ class BgJob(models.Model):
         except Exception as e:
             self.env.cr.rollback()  # pylint: disable=invalid-commit
             self.env.invalidate_all()
-            self._handle_job_error(e)
-            self.env.cr.commit()  # pylint: disable=invalid-commit
+            # Saving the error can collide with a concurrent write: retry it, so the job does not stay running.
+            retrying(partial(self._handle_job_error, e), self.env)
             return
 
         if result:
