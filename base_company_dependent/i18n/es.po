@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0+e\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 17:10+0000\n"
-"PO-Revision-Date: 2026-12-10 17:10+0000\n"
+"POT-Creation-Date: 2026-12-14 16:27+0000\n"
+"PO-Revision-Date: 2026-12-14 16:27+0000\n"
 "Last-Translator: \n"
 "Language-Team: Spanish\n"
 "Language: es\n"
@@ -196,6 +196,22 @@ msgid ""
 msgstr ""
 "Estos valores son específicos de cada compañía. Cambie de compañía para ver "
 "o editar los valores de otras compañías."
+
+#. module: base_company_dependent
+#. odoo-javascript
+#: code:addons/base_company_dependent/static/src/company_dependent_dialog.js:0
+msgid "This company does not manage this value."
+msgstr "Esta compañía no gestiona este valor."
+
+#. module: base_company_dependent
+#. odoo-javascript
+#: code:addons/base_company_dependent/static/src/company_dependent_button.js:0
+msgid ""
+"This page has unsaved changes, which this dialog does not apply. Save the "
+"page to apply them."
+msgstr ""
+"Esta página tiene cambios sin guardar, que este diálogo no aplica. Guarde la "
+"página para aplicarlos."
 
 #. module: base_company_dependent
 #. odoo-python
