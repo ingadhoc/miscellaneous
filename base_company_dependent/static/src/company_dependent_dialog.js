@@ -4,6 +4,7 @@ import { Component, onWillStart, useState } from "@odoo/owl";
 import { AutoComplete } from "@web/core/autocomplete/autocomplete";
 import { Dialog } from "@web/core/dialog/dialog";
 import { _t } from "@web/core/l10n/translation";
+import { user } from "@web/core/user";
 import { useService } from "@web/core/utils/hooks";
 
 /**
@@ -32,7 +33,9 @@ export class CompanyDependentDialog extends Component {
         // Varios campos (bloque de Ajustes), en orden de vista.
         fields: { type: Array, element: Object, optional: true },
         required: { type: Boolean },
-        resId: { type: Number },
+        // False on an unsaved res.config.settings: the settings dialog works
+        // off the company, not off the transient record.
+        resId: { validate: (v) => v === false || typeof v === "number" },
         resModel: { type: String },
         onSaved: { type: Function },
         close: { type: Function },
@@ -326,6 +329,35 @@ export class CompanyDependentDialog extends Component {
         return [...messages];
     }
 
+    /**
+     * Pending values of the company the user is logged into, keyed by field,
+     * in Record.update format. The caller refreshes the form with them instead
+     * of reloading the record.
+     */
+    get pendingValuesForActiveCompany() {
+        const companyId = user.activeCompany?.id;
+        const row = this.state.rows.find((r) => r.company_id === companyId);
+        if (!row) {
+            return {};
+        }
+        const values = {};
+        for (const field of this.state.fields) {
+            if (!this._getChange(field, row) || this.isReadonlyCell(field, row)) {
+                continue;
+            }
+            const effective = this._getEffectiveRow(field, row);
+            const value = effective.value_id ?? false;
+            if (field.comodel_name) {
+                values[field.field_name] = value
+                    ? { id: value, display_name: effective.display_value || "" }
+                    : false;
+            } else {
+                values[field.field_name] = value;
+            }
+        }
+        return values;
+    }
+
     getDisplayValue(field, row) {
         return this._getEffectiveRow(field, row).display_value || "";
     }
@@ -599,6 +631,7 @@ export class CompanyDependentDialog extends Component {
     async onSave() {
         // Se lee antes de guardar: _saveChanges limpia los cambios pendientes.
         const warnings = this.pendingWarnings;
+        const activeCompanyValues = this.pendingValuesForActiveCompany;
         const result = await this._saveChanges();
         const skipped = result.skipped || [];
 
@@ -637,7 +670,7 @@ export class CompanyDependentDialog extends Component {
             );
         }
 
-        await this.props.onSaved();
+        await this.props.onSaved(activeCompanyValues);
         this.props.close();
     }
 }
