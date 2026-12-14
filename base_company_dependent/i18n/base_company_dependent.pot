@@ -355,6 +355,12 @@ msgstr ""
 
 #. module: base_company_dependent
 #. odoo-javascript
+#: code:addons/base_company_dependent/static/src/company_dependent_dialog.js:0
+msgid "Values saved. %s"
+msgstr ""
+
+#. module: base_company_dependent
+#. odoo-javascript
 #: code:addons/base_company_dependent/static/src/settings_patch.xml:0
 msgid "Values set here are company-specific."
 msgstr ""

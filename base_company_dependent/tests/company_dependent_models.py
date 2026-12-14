@@ -23,7 +23,8 @@ from odoo import fields, models
 class CompanyDependentTester(models.Model):
     """Transient model registered only during the tests (added to the registry
     in setUpClass, rolled back by TransactionCase). Gives the suite a
-    company_dependent Many2one so the protection can be tested without account."""
+    company_dependent Many2one so the protection can be tested without account,
+    plus a Text and an Html one: no standard Odoo 19 model has them."""
 
     _name = "company.dependent.tester"
     _description = "Company Dependent Tester (tests only)"
@@ -32,6 +33,8 @@ class CompanyDependentTester(models.Model):
     partner_id = fields.Many2one("res.partner", company_dependent=True)
     partner_regular_id = fields.Many2one("res.partner")
     currency_id = fields.Many2one("res.currency", company_dependent=True)
+    note = fields.Text(company_dependent=True)
+    body = fields.Html(company_dependent=True)
     company_id = fields.Many2one("res.company")
     company_color = fields.Char(related="company_id.primary_color", readonly=False)
 

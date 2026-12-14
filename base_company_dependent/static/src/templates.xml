@@ -317,6 +317,34 @@
         </xpath>
     </t>
 
+    <!-- ──────────────────────────────────────────────────────────────────── -->
+    <!--  TextField (company_dependent extension)                             -->
+    <!--  Calls the original template instead of copying it: the textarea     -->
+    <!--  carries refs and autoresize that a rewrite would have to mirror.    -->
+    <!-- ──────────────────────────────────────────────────────────────────── -->
+    <t t-name="base_company_dependent.TextField">
+        <t t-if="this.isCompanyDependent">
+            <div class="o_cd_wrapper o_cd_wrapper_block d-flex align-items-start gap-1 w-100"
+                 t-att-class="{ 'o_cd_fallback': this._cdState.isSpecific === false }">
+                <div class="flex-grow-1">
+                    <t t-call="web.TextField"/>
+                </div>
+                <CompanyDependentButton
+                    fieldName="this.props.name"
+                    fieldString="this.props.record.fields[this.props.name].string || this.props.name"
+                    required="this.props.record._isRequired(this.props.name)"
+                    record="this.props.record"
+                    isSpecific="this._cdState.isSpecific"
+                    mode="this.cdMode"
+                    onSaved="() => this._loadCDMeta()"
+                />
+            </div>
+        </t>
+        <t t-else="">
+            <t t-call="web.TextField"/>
+        </t>
+    </t>
+
     <!--
         Template extendido de Many2OneField.
         Reemplaza al original ``web.Many2OneField`` añadiendo:
@@ -446,7 +474,23 @@
             />
         </t>
 
-        <!-- Char / Text (fallback) -->
+        <!-- Text -->
+        <t t-elif="field.field_type === 'text'">
+            <textarea
+                rows="2"
+                t-att-class="'o_input w-100 o_cd_textarea' + (!this.isSpecificRow(field, row) ? ' text-muted' : '')"
+                t-att-value="this.getDisplayValue(field, row)"
+                t-on-change="(ev) => this.onScalarChange(field, row, ev)"
+            />
+        </t>
+
+        <!-- Html: its own template so html_company_dependent can replace it
+             with the editor. Alone, this module edits the source. -->
+        <t t-elif="field.field_type === 'html'">
+            <t t-call="base_company_dependent.CompanyDependentHtmlCell"/>
+        </t>
+
+        <!-- Char (fallback) -->
         <t t-else="">
             <input
                 type="text"
@@ -455,6 +499,15 @@
                 t-on-change="(ev) => this.onScalarChange(field, row, ev)"
             />
         </t>
+    </t>
+
+    <t t-name="base_company_dependent.CompanyDependentHtmlCell">
+        <textarea
+            rows="2"
+            t-att-class="'o_input w-100 o_cd_textarea o_cd_textarea_html' + (!this.isSpecificRow(field, row) ? ' text-muted' : '')"
+            t-att-value="this.getDisplayValue(field, row)"
+            t-on-change="(ev) => this.onScalarChange(field, row, ev)"
+        />
     </t>
 
     <t t-name="base_company_dependent.CompanyDependentDialog">

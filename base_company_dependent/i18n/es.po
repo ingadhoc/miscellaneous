@@ -233,7 +233,7 @@ msgstr "Mostrar nombre"
 #. module: base_company_dependent
 #: model:ir.model,name:base_company_dependent.model_base_company_dependent
 msgid "Helpers para campos company_dependent"
-msgstr ""
+msgstr "Helpers para campos company_dependent"
 
 #. module: base_company_dependent
 #: model:ir.model.fields,field_description:base_company_dependent.field_base_company_dependent__id
@@ -364,6 +364,12 @@ msgstr "Valor"
 #: code:addons/base_company_dependent/static/src/company_dependent_dialog.js:0
 msgid "Values saved successfully."
 msgstr "Valores guardados correctamente."
+
+#. module: base_company_dependent
+#. odoo-javascript
+#: code:addons/base_company_dependent/static/src/company_dependent_dialog.js:0
+msgid "Values saved. %s"
+msgstr "Valores guardados. %s"
 
 #. module: base_company_dependent
 #. odoo-javascript
