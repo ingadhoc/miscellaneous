@@ -1,4 +1,4 @@
-import { after, expect, test } from "@odoo/hoot";
+import { after, beforeEach, expect, test } from "@odoo/hoot";
 import { animationFrame } from "@odoo/hoot-mock";
 import { registry } from "@web/core/registry";
 import { buildM2OFieldDescription, Many2OneField } from "@web/views/fields/many2one/many2one_field";
@@ -9,6 +9,7 @@ import {
     models,
     mountView,
     onRpc,
+    serverState,
     webModels,
 } from "@web/../tests/web_test_helpers";
 import { addButtonToFieldSubclasses } from "@base_company_dependent/fields_patch";
@@ -62,6 +63,15 @@ const { ResCompany, ResPartner, ResUsers } = webModels;
 
 defineModels([Partner, Product, Currency, ResCompany, ResPartner, ResUsers]);
 
+// The button is only offered to a user with more than one company, like the
+// core indicator: every test here needs two.
+beforeEach(() => {
+    serverState.companies = [
+        { id: 1, name: "Parent Co", sequence: 1, parent_id: false, child_ids: [2] },
+        { id: 2, name: "Child Co", sequence: 2, parent_id: 1, child_ids: [] },
+    ];
+});
+
 const CD_FIELDS = [
     "cd_char",
     "cd_integer",
@@ -74,11 +84,15 @@ const CD_FIELDS = [
 ];
 
 function mockMeta(isSpecific = false) {
-    onRpc("base.company.dependent", "get_company_dependent_meta", ({ args }) => {
+    onRpc("base.company.dependent", "get_company_dependent_meta_multi", ({ args }) => {
         expect.step(`meta ${args[0]} ${args[1]}`);
-        const resId = args[1];
-        const specific = typeof isSpecific === "function" ? isSpecific(resId) : isSpecific;
-        return Object.fromEntries(CD_FIELDS.map((name) => [name, specific]));
+        return Object.fromEntries(
+            args[1].map((resId) => {
+                const specific =
+                    typeof isSpecific === "function" ? isSpecific(resId) : isSpecific;
+                return [resId, Object.fromEntries(CD_FIELDS.map((name) => [name, specific]))];
+            })
+        );
     });
 }
 
@@ -152,6 +166,22 @@ test("button is added to every patched field type", async () => {
 });
 
 test.tags("desktop");
+test("no button and no RPC with a single company", async () => {
+    serverState.companies = [
+        { id: 1, name: "Parent Co", sequence: 1, parent_id: false, child_ids: [] },
+    ];
+    mockMeta(false);
+    await mountView({
+        resModel: "partner",
+        resId: 1,
+        type: "form",
+        arch: `<form><field name="cd_char"/></form>`,
+    });
+    expect(".o_cd_btn").toHaveCount(0);
+    expect.verifySteps([]);
+});
+
+test.tags("desktop");
 test("specific value is not shown as fallback", async () => {
     mockMeta(true);
     await mountView({
@@ -207,7 +237,8 @@ test("list view shows one button per row", async () => {
     expect(".o_data_row .o_cd_btn").toHaveCount(2);
     expect(".o_data_row:eq(0) .o_cd_btn i").toHaveClass("text-muted");
     expect(".o_data_row:eq(1) .o_cd_btn i").toHaveClass("text-primary");
-    expect.verifySteps(["meta partner 1", "meta partner 2"]);
+    // One RPC for the whole batch, not one per row.
+    expect.verifySteps(["meta partner 1,2"]);
 });
 
 test.tags("desktop");
