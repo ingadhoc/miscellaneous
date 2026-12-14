@@ -7,6 +7,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 import psycopg2
+import psycopg2.errorcodes
 from markupsafe import Markup
 from odoo import fields, tools
 from odoo.addons.base_bg.models.base_bg import BaseBg
@@ -470,6 +471,44 @@ class TestBgJob(TransactionCase):
 
         mock_method.assert_called_once()
         mock_notify.assert_not_called()
+
+    def test_run_retries_saving_the_error_on_concurrency(self):
+        """A concurrent write while saving a job's error retries the save instead of leaving the job running."""
+        target_job = self._create_job(name="Concurrency Target")
+        runner_job = self._create_job(
+            name="Concurrency Runner",
+            model="bg.job",
+            method="dummy_fail_method",
+            state="running",
+            max_retries=3,
+            kwargs_json={"_record_ids": [target_job.id]},
+        )
+        handle_job_error = type(runner_job)._handle_job_error
+        errors = []
+
+        class Collision(psycopg2.errors.SerializationFailure):
+            pgcode = psycopg2.errorcodes.SERIALIZATION_FAILURE  # retrying logs it; a hand-built error has none
+
+        def collide_once(job, error):
+            errors.append(error)
+            if len(errors) == 1:
+                raise Collision("could not serialize access due to concurrent update")
+            return handle_job_error(job, error)
+
+        with (
+            patch.object(type(target_job), "dummy_fail_method", create=True, side_effect=ValueError("boom")),
+            patch.object(type(runner_job), "_handle_job_error", autospec=True, side_effect=collide_once),
+            patch.object(self.env.cr, "commit"),
+            patch.object(self.env.cr, "rollback"),
+            patch("odoo.service.model.time.sleep"),
+            patch("odoo.addons.base_bg.models.bg_job._logger.warning"),
+        ):
+            runner_job.run()
+
+        self.assertEqual(len(errors), 2, "the error is saved again after the collision")
+        self.assertTrue(all(isinstance(error, ValueError) for error in errors))
+        self.assertEqual(runner_job.state, "enqueued")
+        self.assertEqual(runner_job.retry_count, 1)
 
     def test_bg_enqueue_applies_custom_priority(self):
         """bg_enqueue must propagate the provided priority into bg.job."""
