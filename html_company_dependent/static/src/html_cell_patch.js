@@ -27,16 +27,20 @@ patch(CompanyDependentDialog.prototype, {
         this._htmlEditors = {};
         this._htmlDirty = new Set();
         this.state.htmlKeys = {};
+        this.state.htmlReload = 0;
     },
 
     _htmlKey(field, row) {
         return `${field.field_name}-${row.company_id}`;
     },
 
-    /** Changing it destroys and re-creates the editor with fresh content. */
+    /** Changing it destroys and re-creates the editor with fresh content.
+     * It carries the reload counter besides the counter of the cell: a reload
+     * that only zeroed the second one left untouched every cell still at 0,
+     * and a save the server skipped kept showing what was typed. */
     htmlCellKey(field, row) {
         const key = this._htmlKey(field, row);
-        return `cd-html-${key}-${this.state.htmlKeys[key] || 0}`;
+        return `cd-html-${key}-${this.state.htmlReload}-${this.state.htmlKeys[key] || 0}`;
     },
 
     _bumpHtmlKey(field, row) {
@@ -123,5 +127,6 @@ patch(CompanyDependentDialog.prototype, {
         this._htmlEditors = {};
         this._htmlDirty.clear();
         this.state.htmlKeys = {};
+        this.state.htmlReload++;
     },
 });
