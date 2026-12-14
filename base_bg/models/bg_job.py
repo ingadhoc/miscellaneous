@@ -242,7 +242,7 @@ class BgJob(models.Model):
         except Exception as e:
             self.env.cr.rollback()  # pylint: disable=invalid-commit
             self.env.invalidate_all()
-            # Saving the error can collide with a concurrent write: retry it, so the job never stays running.
+            # Saving the error can collide with a concurrent write: retry it, so the job does not stay running.
             retrying(partial(self._handle_job_error, e), self.env)
             return
 
