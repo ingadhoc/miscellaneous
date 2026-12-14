@@ -52,17 +52,17 @@ class AccountAnalyticLine(models.Model):
             # input must be validated before it, and the result after it, like
             # portal_holidays does for time off.
             for vals in vals_list:
-                employee = self.env["hr.employee"].sudo().browse(
-                    vals.get("employee_id") or self.env.context.get("default_employee_id")
+                employee = (
+                    self.env["hr.employee"]
+                    .sudo()
+                    .browse(vals.get("employee_id") or self.env.context.get("default_employee_id"))
                 )
                 if employee and employee.user_id != self.env.user:
                     raise AccessError(self.env._("You can only log your own hours."))
                 if vals.get("task_id") and vals.get("project_id"):
                     task = self.env["project.task"].sudo().browse(vals["task_id"])
                     if task.project_id.id != vals["project_id"]:
-                        raise AccessError(
-                            self.env._("You can only log hours on a task of the same project.")
-                        )
+                        raise AccessError(self.env._("You can only log hours on a task of the same project."))
             # The create runs as superuser below, so the record rules are gone.
             # The line's own rules decide which hours the user may keep.
             lines = super(AccountAnalyticLine, self.sudo()).create(vals_list)
