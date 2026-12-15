@@ -284,3 +284,11 @@ class TestPortalTimesheet(TransactionCase):
         Menu = self.env["ir.ui.menu"]
         self.assertIn(menu.id, Menu.with_user(self.user)._visible_menu_ids())
         self.assertNotIn(menu.id, Menu.with_user(self.user_no_group)._visible_menu_ids())
+
+    def test_portal_user_does_not_write_analytic_accounts(self):
+        """Logging hours reads the analytic accounts, but never writes them."""
+        plan = self.env["account.analytic.plan"].create({"name": "pt_plan"})
+        account = self.env["account.analytic.account"].create({"name": "pt_account", "plan_id": plan.id})
+        self.assertEqual(account.with_user(self.user).name, "pt_account")
+        with self.assertRaises(AccessError):
+            account.with_user(self.user).write({"name": "Renamed"})
