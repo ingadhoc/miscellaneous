@@ -4,6 +4,7 @@ import { registry } from "@web/core/registry";
 import { RPCError } from "@web/core/network/rpc";
 import { UncaughtPromiseError } from "@web/core/errors/error_service";
 import { SessionExpiredDialog } from "@web/core/errors/error_dialogs";
+import { useService } from "@web/core/utils/hooks";
 
 /**
  * A download (report, export) is a plain http request, not a JSON-RPC one, so
@@ -25,7 +26,7 @@ export function sessionExpiredDownloadHandler(env, error, originalError) {
         return false;
     }
     error.unhandledRejectionEvent.preventDefault();
-    env.services.dialog.add(SessionExpiredDialog, {
+    useService("dialog").add(SessionExpiredDialog, {
         message: originalError.message,
         name: originalError.name,
         data: originalError.data,
