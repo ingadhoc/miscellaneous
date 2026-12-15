@@ -1109,6 +1109,36 @@ class TestBgJob(TransactionCase):
             self.assertLessEqual(deleted, 1)
         self.assertFalse(jobs.exists())
 
+    def test_fail_notification_error_keeps_job_failed_and_cancels_batch(self):
+        """A notification error in fail() must not undo the failure nor skip the batch cancel."""
+        batch_key = str(uuid4())
+        partner = self.env["res.partner"].create({"name": "Failing Job Partner"})
+        job1 = self._create_job(
+            name="Failing Job",
+            batch_key=batch_key,
+            state="running",
+            method="no_such_method",
+            kwargs_json={"_record_ids": [partner.id]},
+            max_retries=1,
+        )
+        job2 = self._create_job(name="Next Job", batch_key=batch_key, state="waiting")
+        job1.next_job_id = job2.id
+
+        with (
+            patch.object(type(job1), "_notify_user", side_effect=AccessError("no access to discuss.channel")),
+            patch.object(BaseBg, "_trigger_crons"),
+            patch.object(self.env.cr, "commit"),
+            patch.object(self.env.cr, "rollback"),
+            patch("odoo.addons.base_bg.models.bg_job._logger.error"),
+            self.assertLogs("odoo.addons.base_bg.models.bg_job", level="WARNING") as logs,
+        ):
+            job1.run()
+
+        self.assertEqual(job1.state, "failed")
+        self.assertEqual(job1.retry_count, 1)
+        self.assertEqual(job2.state, "canceled")
+        self.assertIn("notification failed", logs.output[0])
+
     def test_run_notification_failure_keeps_job_done(self):
         """A failed notification must not roll back nor retry a job that already finished."""
         partner = self.env["res.partner"].create({"name": "Notify Failure Partner"})
