@@ -78,3 +78,11 @@ class TestPortalTimesheet(TransactionCase):
         with self.assertRaises(AccessError):
             self._create(date=fields.Date.today() - timedelta(days=10))
         self.assertTrue(self._create(date=fields.Date.today() - timedelta(days=1)))
+
+    def test_portal_user_does_not_write_analytic_accounts(self):
+        """Logging hours reads the analytic accounts, but never writes them."""
+        plan = self.env["account.analytic.plan"].create({"name": "pt_plan"})
+        account = self.env["account.analytic.account"].create({"name": "pt_account", "plan_id": plan.id})
+        self.assertEqual(account.with_user(self.user).name, "pt_account")
+        with self.assertRaises(AccessError):
+            account.with_user(self.user).write({"name": "Renamed"})
