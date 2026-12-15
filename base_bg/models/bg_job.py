@@ -268,7 +268,12 @@ class BgJob(models.Model):
         if records:
             links = [record._get_html_link() for record in records]
             message += Markup("<br/>") + escape(_("Related records: %s")) % Markup(", ").join(links)
-        self._notify_user(message)
+        # Best effort: a notification error must not hide the job error nor skip the batch cancel.
+        try:
+            with self.env.cr.savepoint():
+                self._notify_user(message)
+        except Exception:
+            _logger.warning("Job %s failed but its user notification failed", self.name, exc_info=True)
 
     def cancel(self, message: str | None = None):
         """Cancel the jobs received."""
