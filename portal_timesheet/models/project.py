@@ -13,5 +13,7 @@ class Task(models.Model):
     _inherit = "project.task"
 
     def _ensure_fields_are_accessible(self, fields, operation="read", check_group_user=True):
-        if not self.env.user.has_group("portal_timesheet.group_portal_backend_timesheet"):
-            super()._ensure_fields_are_accessible(fields, operation, check_group_user)
+        # the timesheet views read task fields outside the portal ones; writes keep the portal check
+        if operation == "read" and self.env.user.has_group("portal_timesheet.group_portal_backend_timesheet"):
+            return
+        super()._ensure_fields_are_accessible(fields, operation, check_group_user)
