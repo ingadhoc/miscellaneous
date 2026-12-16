@@ -21,6 +21,7 @@ Several Improvements:
     * Make parent field on res.company invisible as it is useless now
     * When editing an existing activity, keep its description when changing the activity type, regardless of the activity type's default note.
     * When a download (report, export) fails because the session expired, show the "Session Expired" dialog that reloads the page instead of a technical error.
+    * Rebuild the trigram indexes that no longer match the unaccent setting of the database. Odoo decides whether a trigram index wraps the column in ``unaccent()`` the day it creates it, and never revisits it, so a database that was restored, copied or got the extension later ends up with indexes that no ``ilike`` search can use.
 
 
 Installation
