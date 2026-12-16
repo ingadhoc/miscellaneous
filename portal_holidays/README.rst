@@ -17,6 +17,7 @@ Portal Holidays
 This module adds a new group that allows the portal backend user to manage its own time off.
 
 #. This module creates the necessary groups to be able to give permissions to a portal user for time off, but the installation of the module alone does nothing, it is then necessary to choose the portal group that includes this functionality and add these groups as inheritance.
+#. When the time off approver or the manager of an employee changes, the approval activities of their pending time off and allocation requests move to whoever has to approve them now.
 
 Installation
 ============
