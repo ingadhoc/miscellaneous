@@ -1,0 +1,263 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* portal_backend_hr
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0+e\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-04 15:16+0000\n"
+"PO-Revision-Date: 2026-12-04 15:16+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#. module: portal_backend_hr
+#. odoo-python
+#: code:addons/portal_backend_hr/wizards/portal_backend_user_wizard.py:0
+msgid "%s Portal Backend user(s) created and invited."
+msgstr "Usuarios Portal Backend creados e invitados: %s."
+
+#. module: portal_backend_hr
+#: model:ir.model.fields,field_description:portal_backend_hr.field_portal_backend_user_wizard__group_ids
+#: model_terms:ir.ui.view,arch_db:portal_backend_hr.portal_backend_user_wizard_view_form
+msgid "Accesses"
+msgstr "Accesos"
+
+#. module: portal_backend_hr
+#: model_terms:ir.ui.view,arch_db:portal_backend_hr.res_config_settings_view_form
+msgid "Accesses given to the Portal Backend users created from an employee."
+msgstr "Accesos que reciben los usuarios Portal Backend creados desde un empleado."
+
+#. module: portal_backend_hr
+#: model:ir.model.fields,help:portal_backend_hr.field_res_company__portal_backend_default_group_ids
+#: model:ir.model.fields,help:portal_backend_hr.field_res_config_settings__portal_backend_default_group_ids
+msgid ""
+"Advanced Portal accesses given to the Portal Backend users created from an "
+"employee."
+msgstr "Accesos de Portal avanzado que reciben los usuarios Portal Backend creados desde un empleado."
+
+#. module: portal_backend_hr
+#: model_terms:ir.ui.view,arch_db:portal_backend_hr.portal_backend_user_wizard_view_form
+msgid ""
+"An external user (Portal Backend), not an internal one, is created for each employee, linked to\n"
+"                    the employee and its work contact. The portal invitation is sent to the work email."
+msgstr ""
+"Por cada empleado se crea un usuario externo (Portal Backend), no uno interno, vinculado\n"
+"                    al empleado y a su contacto de trabajo. La invitación al portal se envía al correo electrónico de trabajo."
+
+#. module: portal_backend_hr
+#. odoo-python
+#: code:addons/portal_backend_hr/models/hr_employee.py:0
+msgid "Another selected employee has the same work email."
+msgstr "Otro empleado seleccionado tiene el mismo correo electrónico de trabajo."
+
+#. module: portal_backend_hr
+#: model:ir.model,name:portal_backend_hr.model_res_company
+msgid "Companies"
+msgstr "Compañías"
+
+#. module: portal_backend_hr
+#: model:ir.model,name:portal_backend_hr.model_res_config_settings
+msgid "Config Settings"
+msgstr "Ajustes de configuración"
+
+#. module: portal_backend_hr
+#. odoo-python
+#: code:addons/portal_backend_hr/models/hr_employee.py:0
+#: model:ir.actions.server,name:portal_backend_hr.action_hr_employee_create_portal_backend_users
+msgid "Create Portal Backend User"
+msgstr "Crear usuario Portal Backend"
+
+#. module: portal_backend_hr
+#. odoo-python
+#: code:addons/portal_backend_hr/models/hr_employee.py:0
+msgid "Create Portal Backend Users"
+msgstr "Crear usuarios Portal Backend"
+
+#. module: portal_backend_hr
+#: model:ir.model,name:portal_backend_hr.model_portal_backend_user_wizard
+msgid "Create Portal Backend users from employees"
+msgstr "Crear usuarios Portal Backend desde empleados"
+
+#. module: portal_backend_hr
+#: model_terms:ir.ui.view,arch_db:portal_backend_hr.portal_backend_user_wizard_view_form
+msgid "Create User"
+msgstr "Crear usuario"
+
+#. module: portal_backend_hr
+#: model_terms:ir.ui.view,arch_db:portal_backend_hr.portal_backend_user_wizard_view_form
+msgid "Create Users"
+msgstr "Crear usuarios"
+
+#. module: portal_backend_hr
+#: model:ir.model.fields,field_description:portal_backend_hr.field_portal_backend_user_wizard__create_uid
+#: model:ir.model.fields,field_description:portal_backend_hr.field_portal_backend_user_wizard_line__create_uid
+msgid "Created by"
+msgstr "Creado por"
+
+#. module: portal_backend_hr
+#: model:ir.model.fields,field_description:portal_backend_hr.field_portal_backend_user_wizard__create_date
+#: model:ir.model.fields,field_description:portal_backend_hr.field_portal_backend_user_wizard_line__create_date
+msgid "Created on"
+msgstr "Creado el"
+
+#. module: portal_backend_hr
+#: model:ir.model.fields,field_description:portal_backend_hr.field_res_company__portal_backend_default_group_ids
+#: model:ir.model.fields,field_description:portal_backend_hr.field_res_config_settings__portal_backend_default_group_ids
+msgid "Default Portal Backend Accesses"
+msgstr "Accesos Portal Backend por defecto"
+
+#. module: portal_backend_hr
+#: model_terms:ir.ui.view,arch_db:portal_backend_hr.portal_backend_user_wizard_view_form
+msgid "Discard"
+msgstr "Descartar"
+
+#. module: portal_backend_hr
+#: model:ir.model.fields,field_description:portal_backend_hr.field_hr_employee__display_name
+#: model:ir.model.fields,field_description:portal_backend_hr.field_portal_backend_user_wizard__display_name
+#: model:ir.model.fields,field_description:portal_backend_hr.field_portal_backend_user_wizard_line__display_name
+#: model:ir.model.fields,field_description:portal_backend_hr.field_res_company__display_name
+#: model:ir.model.fields,field_description:portal_backend_hr.field_res_config_settings__display_name
+#: model:ir.model.fields,field_description:portal_backend_hr.field_res_users__display_name
+msgid "Display Name"
+msgstr "Nombre para mostrar"
+
+#. module: portal_backend_hr
+#: model:ir.model,name:portal_backend_hr.model_hr_employee
+#: model:ir.model.fields,field_description:portal_backend_hr.field_portal_backend_user_wizard__employee_id
+#: model:ir.model.fields,field_description:portal_backend_hr.field_portal_backend_user_wizard_line__employee_id
+msgid "Employee"
+msgstr "Empleado"
+
+#. module: portal_backend_hr
+#: model:ir.model.fields,field_description:portal_backend_hr.field_portal_backend_user_wizard__employee_count
+msgid "Employee Count"
+msgstr "Cantidad de empleados"
+
+#. module: portal_backend_hr
+#: model:ir.model,name:portal_backend_hr.model_portal_backend_user_wizard_line
+msgid "Employee of the Portal Backend users wizard"
+msgstr "Empleado del asistente de usuarios Portal Backend"
+
+#. module: portal_backend_hr
+#: model:ir.model.fields,field_description:portal_backend_hr.field_portal_backend_user_wizard__line_ids
+msgid "Employees"
+msgstr "Empleados"
+
+#. module: portal_backend_hr
+#: model:ir.model.fields,field_description:portal_backend_hr.field_hr_employee__id
+#: model:ir.model.fields,field_description:portal_backend_hr.field_portal_backend_user_wizard__id
+#: model:ir.model.fields,field_description:portal_backend_hr.field_portal_backend_user_wizard_line__id
+#: model:ir.model.fields,field_description:portal_backend_hr.field_res_company__id
+#: model:ir.model.fields,field_description:portal_backend_hr.field_res_config_settings__id
+#: model:ir.model.fields,field_description:portal_backend_hr.field_res_users__id
+msgid "ID"
+msgstr "ID"
+
+#. module: portal_backend_hr
+#. odoo-python
+#: code:addons/portal_backend_hr/models/hr_employee.py:0
+msgid "It already has the user %s."
+msgstr "Ya tiene el usuario %s."
+
+#. module: portal_backend_hr
+#. odoo-python
+#: code:addons/portal_backend_hr/models/hr_employee.py:0
+msgid "It has no work email."
+msgstr "No tiene correo electrónico de trabajo."
+
+#. module: portal_backend_hr
+#. odoo-python
+#: code:addons/portal_backend_hr/models/hr_employee.py:0
+msgid "Its work contact already has the user %s."
+msgstr "Su contacto de trabajo ya tiene el usuario %s."
+
+#. module: portal_backend_hr
+#. odoo-python
+#: code:addons/portal_backend_hr/models/hr_employee.py:0
+msgid "Its work email is already the login of the user %s."
+msgstr "Su correo electrónico de trabajo ya es el inicio de sesión del usuario %s."
+
+#. module: portal_backend_hr
+#. odoo-python
+#: code:addons/portal_backend_hr/models/hr_employee.py:0
+msgid "Its work email is not valid."
+msgstr "Su correo electrónico de trabajo no es válido."
+
+#. module: portal_backend_hr
+#: model:ir.model.fields,field_description:portal_backend_hr.field_portal_backend_user_wizard__write_uid
+#: model:ir.model.fields,field_description:portal_backend_hr.field_portal_backend_user_wizard_line__write_uid
+msgid "Last Updated by"
+msgstr "Última actualización por"
+
+#. module: portal_backend_hr
+#: model:ir.model.fields,field_description:portal_backend_hr.field_portal_backend_user_wizard__write_date
+#: model:ir.model.fields,field_description:portal_backend_hr.field_portal_backend_user_wizard_line__write_date
+msgid "Last Updated on"
+msgstr "Última actualización el"
+
+#. module: portal_backend_hr
+#: model:ir.model.fields,field_description:portal_backend_hr.field_portal_backend_user_wizard__login
+#: model:ir.model.fields,field_description:portal_backend_hr.field_portal_backend_user_wizard_line__login
+msgid "Login"
+msgstr "Inicio de sesión"
+
+#. module: portal_backend_hr
+#. odoo-python
+#: code:addons/portal_backend_hr/wizards/portal_backend_user_wizard.py:0
+msgid "Not created:"
+msgstr "No se crearon:"
+
+#. module: portal_backend_hr
+#: model_terms:ir.ui.view,arch_db:portal_backend_hr.res_config_settings_view_form
+msgid "Portal Backend Users"
+msgstr "Usuarios Portal Backend"
+
+#. module: portal_backend_hr
+#. odoo-python
+#: code:addons/portal_backend_hr/wizards/portal_backend_user_wizard.py:0
+msgid "Portal Backend users"
+msgstr "Usuarios Portal Backend"
+
+#. module: portal_backend_hr
+#: model:ir.model.fields,field_description:portal_backend_hr.field_portal_backend_user_wizard_line__result
+#: model_terms:ir.ui.view,arch_db:portal_backend_hr.portal_backend_user_wizard_view_form
+msgid "Result"
+msgstr "Resultado"
+
+#. module: portal_backend_hr
+#: model:ir.model.fields,field_description:portal_backend_hr.field_portal_backend_user_wizard_line__skip_reason
+msgid "Skip Reason"
+msgstr "Motivo por el que no se crea"
+
+#. module: portal_backend_hr
+#. odoo-python
+#: code:addons/portal_backend_hr/models/hr_employee.py:0
+msgid "The Portal Backend user can't be created."
+msgstr "No se puede crear el usuario Portal Backend."
+
+#. module: portal_backend_hr
+#: model:ir.model.fields,field_description:portal_backend_hr.field_portal_backend_user_wizard__to_create_count
+msgid "To Create Count"
+msgstr "Cantidad a crear"
+
+#. module: portal_backend_hr
+#: model:ir.model,name:portal_backend_hr.model_res_users
+msgid "User"
+msgstr "Usuario"
+
+#. module: portal_backend_hr
+#. odoo-python
+#: code:addons/portal_backend_hr/wizards/portal_backend_user_wizard.py:0
+msgid "Will be created"
+msgstr "Se va a crear"
+
+#. module: portal_backend_hr
+#: model:ir.model.fields,field_description:portal_backend_hr.field_portal_backend_user_wizard_line__wizard_id
+msgid "Wizard"
+msgstr "Asistente"
