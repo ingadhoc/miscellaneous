@@ -81,8 +81,9 @@ class MailTemplate(models.Model):
     def _get_usages(self):
         """Return where this template is assigned, one entry per model and field."""
         self.ensure_one()
-        # every company of the user, not only the active ones: a template is usually shared
-        env = self.with_context(allowed_company_ids=self.env.user.company_ids.ids).env
+        # every company of the user, not only the selected ones: a template is usually shared.
+        # Archived companies are left out, as allowed_company_ids rejects them.
+        env = self.with_context(allowed_company_ids=list(self.env.user._get_company_ids())).env
         usages = []
         for usage_field in self._get_usage_fields():
             Model = env[usage_field.model]

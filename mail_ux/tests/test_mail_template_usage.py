@@ -64,3 +64,27 @@ class TestMailTemplateUsage(TransactionCase):
         self.template.invalidate_recordset(["usage_info"])
         self.assertIn("This is a standard template", self.template.usage_info)
         self.assertNotIn("This is a standard template", self.unused_template.usage_info)
+
+    def test_archived_company_of_the_user_is_left_out(self):
+        archived_company = self.env["res.company"].create({"name": "Archived usage company"})
+        user = self.env["res.users"].create(
+            {
+                "name": "Usage user",
+                "login": "usage_user",
+                "company_id": self.env.company.id,
+                "company_ids": [(6, 0, (self.env.company | archived_company).ids)],
+                "groups_id": [(6, 0, self.env.ref("base.group_user").ids)],
+            }
+        )
+        archived_company.active = False
+        # any record rule evaluates company_ids, as the multi-company ones of journals do
+        self.env["ir.rule"].create(
+            {
+                "name": "Usage multi-company rule",
+                "model_id": self.env["ir.model"]._get_id("mail.activity.type"),
+                "domain_force": "[(1, '=', 1)]",
+            }
+        )
+        # "Review all templates" opens the templates with active_test disabled
+        template = self.template.with_user(user).with_context(active_test=False)
+        self.assertIn("Usage activity", template.usage_info)
