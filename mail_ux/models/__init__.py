@@ -6,4 +6,5 @@ from . import discuss_channel
 from . import ir_http
 from . import ir_mail_server
 from . import mail_compose_message
+from . import mail_template
 from . import res_users
