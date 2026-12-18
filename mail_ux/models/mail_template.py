@@ -38,7 +38,7 @@ class MailTemplate(models.Model):
                 info = Markup("<p class='mb-0'>%s</p>") % _("Not assigned to any record.")
             if template.id in standard_ids:
                 info += Markup("<p class='text-muted mb-0'>%s</p>") % _(
-                    "This is a standard template: Odoo may also propose it when sending a %(model)s, "
+                    "This is a standard template: the send buttons of %(model)s may also propose it, "
                     "even where it is not assigned.",
                     model=template.model_id.name,
                 )
