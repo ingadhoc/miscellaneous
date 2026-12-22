@@ -191,7 +191,16 @@ class AccountStatementImport(models.TransientModel):
                 csv_or_xlsx = (workbook, sheet)
                 # same as the openpyxl branch: plain values, every row and
                 # every column, which is what the split below writes out
-                all_rows = [sheet.row_values(row) for row in range(sheet.nrows)]
+                # (xlrd gives a date cell as its Excel serial number)
+                all_rows = [
+                    [
+                        xlrd.xldate_as_datetime(cell.value, workbook.datemode)
+                        if cell.ctype == xlrd.XL_CELL_DATE
+                        else cell.value
+                        for cell in sheet.row(row)
+                    ]
+                    for row in range(sheet.nrows)
+                ]
 
             except Exception:
                 # Try CSV
