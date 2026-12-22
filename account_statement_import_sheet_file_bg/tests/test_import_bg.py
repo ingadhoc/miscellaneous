@@ -1,7 +1,11 @@
 import base64
 import csv
+from datetime import date
 from io import BytesIO, StringIO
+from types import SimpleNamespace
+from unittest.mock import patch
 
+import xlrd
 from dateutil.relativedelta import relativedelta
 from odoo import fields
 from odoo.exceptions import UserError
@@ -184,3 +188,40 @@ class TestImportBg(TransactionCase):
         with self.assertRaises(UserError):
             self._run(self._jobs()[0])
         self.assertFalse(self._statements())
+
+    def test_import_xls_with_date_cells(self):
+        """An xls whose dates are date cells, not text, keeps them through the split."""
+        if not hasattr(self.env["account.statement.import.sheet.parser"], "_parse_lines_xlsx"):
+            # the parts are written as xlsx, and the module does not depend on the reader
+            self.skipTest("account_statement_import_sheet_file_xlsx is not installed")
+        self.env["ir.config_parameter"].set_str(LIMIT_PARAM, "2")
+        dates = [self.today - relativedelta(days=i) for i in range(len(self.labels))]
+
+        def text(*values):
+            return [xlrd.sheet.Cell(xlrd.XL_CELL_TEXT, value) for value in values]
+
+        # Odoo no longer ships an xls writer, so the workbook xlrd would return is built here
+        rows = [text("Bank report", "", ""), text("", "", ""), text("Date", "Label", "Amount")]
+        for day, label in zip(dates, self.labels):
+            serial = float((day - date(1899, 12, 30)).days)
+            rows.append(
+                [
+                    xlrd.sheet.Cell(xlrd.XL_CELL_DATE, serial),
+                    *text(label),
+                    xlrd.sheet.Cell(xlrd.XL_CELL_NUMBER, 10.0),
+                ]
+            )
+        sheet = SimpleNamespace(nrows=len(rows), row=rows.__getitem__)
+        workbook = SimpleNamespace(datemode=0, sheet_by_index=lambda index: sheet)
+        wizard = self._wizard("xls")
+        # not a zip, so the xlsx reader rejects it and the xls branch is used
+        wizard.statement_file = base64.b64encode(b"xls").decode()
+        with patch.object(xlrd, "open_workbook", return_value=workbook):
+            wizard.import_file_button()
+        jobs = self._jobs()
+        self.assertEqual(len(jobs), 3)
+        for job in jobs:
+            self.assertIn("The following bank statement has been created", self._run(job))
+        lines = self._statements().line_ids
+        self.assertEqual({line.payment_ref: line.date for line in lines}, dict(zip(self.labels, dates)))
+        self.assertEqual(lines.mapped("amount"), [10.0] * len(self.labels))
