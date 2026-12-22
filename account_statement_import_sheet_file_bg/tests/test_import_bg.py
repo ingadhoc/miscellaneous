@@ -1,5 +1,6 @@
 import base64
 import csv
+from datetime import date
 from io import BytesIO, StringIO
 
 import xlwt
@@ -53,9 +54,11 @@ class TestImportBg(TransactionCase):
         if kind == "xls":
             workbook = xlwt.Workbook()
             sheet = workbook.add_sheet("Statement")
+            date_style = xlwt.easyxf(num_format_str="DD/MM/YYYY")
             for row_index, row in enumerate(self.rows):
                 for col_index, value in enumerate(row):
-                    sheet.write(row_index, col_index, value)
+                    style = date_style if isinstance(value, date) else xlwt.Style.default_style
+                    sheet.write(row_index, col_index, value, style)
         else:
             workbook = Workbook()
             for row in self.rows:
@@ -120,3 +123,16 @@ class TestImportBg(TransactionCase):
                 )
                 self.assertEqual(sorted(self._statements().line_ids.mapped("payment_ref")), self.labels)
                 self.assertEqual([len(st.line_ids) for st in self._statements()], [2, 2, 1])
+
+    def test_import_xls_with_date_cells(self):
+        """An xls whose dates are date cells, not text, keeps them through the split."""
+        self.env["ir.config_parameter"].set_param(LIMIT_PARAM, "2")
+        dates = [self.today - relativedelta(days=i) for i in range(len(self.labels))]
+        self.rows = [["Bank report"], [], ["Date", "Label", "Amount"]]
+        self.rows += [[day, label, 10.0] for day, label in zip(dates, self.labels)]
+        self._wizard("xls").import_file_button()
+        for job in self._jobs():
+            self.assertIn("The following bank statement has been created", self._run(job))
+        lines = self._statements().line_ids
+        self.assertEqual({line.payment_ref: line.date for line in lines}, dict(zip(self.labels, dates)))
+        self.assertEqual(lines.mapped("amount"), [10.0] * len(self.labels))
