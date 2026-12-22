@@ -1,0 +1,124 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* web_domain_relative_date
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 20.0+e\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-22 12:38+0000\n"
+"PO-Revision-Date: 2026-12-22 12:38+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: web_domain_relative_date
+#: model:ir.module.module,summary:base.module_web_domain_relative_date
+msgid ""
+"Relative dates (e.g. more than 10 days ago) in the domain editor, without "
+"debug mode"
+msgstr ""
+
+#. module: web_domain_relative_date
+#: model:ir.module.module,shortdesc:base.module_web_domain_relative_date
+msgid "Web Domain Relative Date"
+msgstr ""
+
+#. module: web_domain_relative_date
+#. odoo-javascript
+#: code:addons/web_domain_relative_date/static/src/relative_date.js:0
+msgid "day"
+msgstr ""
+
+#. module: web_domain_relative_date
+#. odoo-javascript
+#: code:addons/web_domain_relative_date/static/src/relative_date.js:0
+msgid "days"
+msgstr ""
+
+#. module: web_domain_relative_date
+#. odoo-javascript
+#: code:addons/web_domain_relative_date/static/src/relative_date.js:0
+msgid "month"
+msgstr ""
+
+#. module: web_domain_relative_date
+#. odoo-javascript
+#: code:addons/web_domain_relative_date/static/src/relative_date.js:0
+msgid "months"
+msgstr ""
+
+#. module: web_domain_relative_date
+#. odoo-javascript
+#: code:addons/web_domain_relative_date/static/src/relative_date.js:0
+msgid "more than %(amount)s ago"
+msgstr ""
+
+#. module: web_domain_relative_date
+#. odoo-javascript
+#: code:addons/web_domain_relative_date/static/src/relative_date.js:0
+msgid "more than %(amount)s from now"
+msgstr ""
+
+#. module: web_domain_relative_date
+#. odoo-javascript
+#: code:addons/web_domain_relative_date/static/src/relative_date.js:0
+msgid "more than ... ago"
+msgstr ""
+
+#. module: web_domain_relative_date
+#. odoo-javascript
+#: code:addons/web_domain_relative_date/static/src/relative_date.js:0
+msgid "more than ... from now"
+msgstr ""
+
+#. module: web_domain_relative_date
+#. odoo-javascript
+#: code:addons/web_domain_relative_date/static/src/relative_date.js:0
+msgid "since %(amount)s ago"
+msgstr ""
+
+#. module: web_domain_relative_date
+#. odoo-javascript
+#: code:addons/web_domain_relative_date/static/src/relative_date.js:0
+msgid "since ... ago"
+msgstr ""
+
+#. module: web_domain_relative_date
+#. odoo-javascript
+#: code:addons/web_domain_relative_date/static/src/relative_date.js:0
+msgid "until %(amount)s from now"
+msgstr ""
+
+#. module: web_domain_relative_date
+#. odoo-javascript
+#: code:addons/web_domain_relative_date/static/src/relative_date.js:0
+msgid "until ... from now"
+msgstr ""
+
+#. module: web_domain_relative_date
+#. odoo-javascript
+#: code:addons/web_domain_relative_date/static/src/relative_date.js:0
+msgid "week"
+msgstr ""
+
+#. module: web_domain_relative_date
+#. odoo-javascript
+#: code:addons/web_domain_relative_date/static/src/relative_date.js:0
+msgid "weeks"
+msgstr ""
+
+#. module: web_domain_relative_date
+#. odoo-javascript
+#: code:addons/web_domain_relative_date/static/src/relative_date.js:0
+msgid "year"
+msgstr ""
+
+#. module: web_domain_relative_date
+#. odoo-javascript
+#: code:addons/web_domain_relative_date/static/src/relative_date.js:0
+msgid "years"
+msgstr ""
