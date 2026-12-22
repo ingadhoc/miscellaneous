@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<templates xml:space="preserve">
+    <t t-name="web_domain_relative_date.RelativeAmount">
+        <t t-call="web.TreeEditor.Editor"
+            _classes="'o_relative_date_amount overflow-hidden'"
+            info="this.rangeInfo"
+            value="this.props.value"
+            update="(val) => this.update(val)">
+        </t>
+    </t>
+</templates>
