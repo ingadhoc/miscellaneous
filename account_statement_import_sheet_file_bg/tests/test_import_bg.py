@@ -1,7 +1,9 @@
 import base64
 import csv
+from datetime import date
 from io import BytesIO, StringIO
 
+import xlwt
 from dateutil.relativedelta import relativedelta
 from odoo import fields
 from odoo.exceptions import UserError
@@ -49,10 +51,19 @@ class TestImportBg(TransactionCase):
             buffer = StringIO()
             csv.writer(buffer, delimiter=self.mapping._get_column_delimiter_character()).writerows(self.rows)
             return base64.b64encode(buffer.getvalue().encode())
-        workbook = Workbook()
-        for row in self.rows:
-            # an empty cell at the end of the header, read as "" and not "None"
-            workbook.active.append(row + [None] if row and row[0] == "Date" else row)
+        if kind == "xls":
+            workbook = xlwt.Workbook()
+            sheet = workbook.add_sheet("Statement")
+            date_style = xlwt.easyxf(num_format_str="DD/MM/YYYY")
+            for row_index, row in enumerate(self.rows):
+                for col_index, value in enumerate(row):
+                    style = date_style if isinstance(value, date) else xlwt.Style.default_style
+                    sheet.write(row_index, col_index, value, style)
+        else:
+            workbook = Workbook()
+            for row in self.rows:
+                # an empty cell at the end of the header, read as "" and not "None"
+                workbook.active.append(row + [None] if row and row[0] == "Date" else row)
         buffer = BytesIO()
         workbook.save(buffer)
         return base64.b64encode(buffer.getvalue())
@@ -179,3 +190,19 @@ class TestImportBg(TransactionCase):
         with self.assertRaises(UserError):
             self._run(self._jobs()[0])
         self.assertFalse(self._statements())
+
+    def test_import_xls_with_date_cells(self):
+        """An xls whose dates are date cells, not text, keeps them through the split."""
+        if not hasattr(self.env["account.statement.import.sheet.parser"], "_parse_lines_xlsx"):
+            # the parts are written as xlsx, and the module does not depend on the reader
+            self.skipTest("account_statement_import_sheet_file_xlsx is not installed")
+        self.env["ir.config_parameter"].set_param(LIMIT_PARAM, "2")
+        dates = [self.today - relativedelta(days=i) for i in range(len(self.labels))]
+        self.rows = [["Bank report"], [], ["Date", "Label", "Amount"]]
+        self.rows += [[day, label, 10.0] for day, label in zip(dates, self.labels)]
+        self._wizard("xls").import_file_button()
+        for job in self._jobs():
+            self.assertIn("The following bank statement has been created", self._run(job))
+        lines = self._statements().line_ids
+        self.assertEqual({line.payment_ref: line.date for line in lines}, dict(zip(self.labels, dates)))
+        self.assertEqual(lines.mapped("amount"), [10.0] * len(self.labels))
