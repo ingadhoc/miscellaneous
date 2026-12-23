@@ -1,0 +1,275 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* base_exception_relative_date
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-23 22:20+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: base_exception_relative_date
+#. odoo-python
+#: code:addons/base_exception_relative_date/models/exception_rule.py:0
+msgid "%(field)s from %(start)s on"
+msgstr "%(field)s desde el %(start)s"
+
+#. module: base_exception_relative_date
+#. odoo-python
+#: code:addons/base_exception_relative_date/models/exception_rule.py:0
+msgid "%(field)s from %(start)s to %(end)s"
+msgstr "%(field)s del %(start)s al %(end)s"
+
+#. module: base_exception_relative_date
+#. odoo-python
+#: code:addons/base_exception_relative_date/models/exception_rule.py:0
+msgid "%(field)s up to %(end)s"
+msgstr "%(field)s hasta el %(end)s"
+
+#. module: base_exception_relative_date
+#: model:ir.module.module,description:base.module_base_exception_relative_date
+msgid ""
+".. |company| replace:: ADHOC SA\n"
+"\n"
+".. |company_logo| image:: https://raw.githubusercontent.com/ingadhoc/"
+"maintainer-tools/master/resources/adhoc-logo.png\n"
+"   :alt: ADHOC SA\n"
+"   :target: https://www.adhoc.com.ar\n"
+"\n"
+".. |icon| image:: https://raw.githubusercontent.com/ingadhoc/maintainer-"
+"tools/master/resources/adhoc-icon.png\n"
+"\n"
+".. image:: https://img.shields.io/badge/license-AGPL--3-blue.png\n"
+"   :target: https://www.gnu.org/licenses/agpl\n"
+"   :alt: License: AGPL-3\n"
+"\n"
+"============================\n"
+"Base Exception Relative Date\n"
+"============================\n"
+"\n"
+"Adds a relative date condition to exception rules of type \"By domain\", so "
+"a\n"
+"user can block, for example, quotations dated more than 10 days ago without\n"
+"debug mode and without writing the domain by hand.\n"
+"\n"
+"#. The rule gets a \"Relative date\" row: a date field of the rule's model, "
+"a\n"
+"   condition, an amount and a unit (days, weeks, months or years). The row\n"
+"   reads as one phrase, e.g. \"Order Date · more than ... ago · 10 · "
+"days\".\n"
+"#. The conditions are: more than ... ago, in the last ..., in the next ...\n"
+"   and more than ... from now, the same ones the domain editor offers with\n"
+"   ``web_domain_relative_date``. As in Odoo's relative range, \"in the "
+"last ...\"\n"
+"   ends yesterday and \"in the next ...\" starts tomorrow.\n"
+"#. The module is installed automatically with ``base_exception``.\n"
+"#. A preview shows the dates the condition covers today, e.g. \"Order Date "
+"up\n"
+"   to 12/10/2026\".\n"
+"#. The condition is added to the rule's domain as a relative value\n"
+"   (``today -10d``), so it moves with the current date and the rule never\n"
+"   needs to be edited.\n"
+"\n"
+"Installation\n"
+"============\n"
+"\n"
+"To install this module, you need to:\n"
+"\n"
+"#. Only need to install the module\n"
+"\n"
+"Configuration\n"
+"=============\n"
+"\n"
+"To configure this module, you need to:\n"
+"\n"
+"#. Open an exception rule of type \"By domain\".\n"
+"#. Choose the date field, the condition, the amount and the unit in\n"
+"   \"Relative date\". Leave the date field empty to use only the domain.\n"
+"\n"
+"Usage\n"
+"=====\n"
+"\n"
+"To use this module, you need to:\n"
+"\n"
+"#. The rule is checked like any other exception rule, with the date of the\n"
+"   moment of the check.\n"
+"\n"
+".. image:: https://odoo-community.org/website/image/ir.attachment/"
+"5784_f2813bd/datas\n"
+"   :alt: Try me on Runbot\n"
+"   :target: http://runbot.adhoc.com.ar/\n"
+"\n"
+"Bug Tracker\n"
+"===========\n"
+"\n"
+"Bugs are tracked on `GitHub Issues\n"
+"<https://github.com/ingadhoc/sale/issues>`_. In case of trouble, please\n"
+"check there if your issue has already been reported. If you spotted it "
+"first,\n"
+"help us smashing it by providing a detailed and welcomed feedback.\n"
+"\n"
+"Credits\n"
+"=======\n"
+"\n"
+"Images\n"
+"------\n"
+"\n"
+"* |company| |icon|\n"
+"\n"
+"Contributors\n"
+"------------\n"
+"\n"
+"Maintainer\n"
+"----------\n"
+"\n"
+"|company_logo|\n"
+"\n"
+"This module is maintained by the |company|.\n"
+"\n"
+"To contribute to this module, please visit https://www.adhoc.com.ar.\n"
+msgstr ""
+
+#. module: base_exception_relative_date
+#: model:ir.model.fields,field_description:base_exception_relative_date.field_exception_rule__relative_date_qty
+msgid "Amount"
+msgstr "Cantidad"
+
+#. module: base_exception_relative_date
+#: model:ir.module.module,shortdesc:base.module_base_exception_relative_date
+msgid "Base Exception Relative Date"
+msgstr "Base Exception Relative Date"
+
+#. module: base_exception_relative_date
+#: model:ir.model.fields,field_description:base_exception_relative_date.field_exception_rule__relative_date_condition
+msgid "Condition"
+msgstr "Condición"
+
+#. module: base_exception_relative_date
+#: model:ir.model.fields,field_description:base_exception_relative_date.field_exception_rule__relative_date_field_id
+msgid "Date field"
+msgstr "Campo de fecha"
+
+#. module: base_exception_relative_date
+#: model_terms:ir.ui.view,arch_db:base_exception_relative_date.view_exception_rule_form
+msgid "Date field..."
+msgstr "Campo de fecha..."
+
+#. module: base_exception_relative_date
+#: model:ir.model.fields,field_description:base_exception_relative_date.field_exception_rule__display_name
+msgid "Display Name"
+msgstr "Nombre para mostrar"
+
+#. module: base_exception_relative_date
+#: model:ir.model.fields,field_description:base_exception_relative_date.field_exception_rule__domain
+msgid "Domain"
+msgstr "Dominio"
+
+#. module: base_exception_relative_date
+#: model:ir.model,name:base_exception_relative_date.model_exception_rule
+msgid "Exception Rule"
+msgstr "Regla de excepción"
+
+#. module: base_exception_relative_date
+#: model:ir.model.fields,field_description:base_exception_relative_date.field_exception_rule__id
+msgid "ID"
+msgstr "ID"
+
+#. module: base_exception_relative_date
+#. odoo-python
+#: code:addons/base_exception_relative_date/models/exception_rule.py:0
+msgid "Invalid relative date"
+msgstr "Fecha relativa inválida"
+
+#. module: base_exception_relative_date
+#: model:ir.model.fields,help:base_exception_relative_date.field_exception_rule__relative_date_field_id
+msgid "Leave empty to use only the domain."
+msgstr "Dejalo vacío para usar solo el dominio."
+
+#. module: base_exception_relative_date
+#: model_terms:ir.ui.view,arch_db:base_exception_relative_date.view_exception_rule_form
+msgid "Relative date"
+msgstr "Fecha relativa"
+
+#. module: base_exception_relative_date
+#: model:ir.module.module,summary:base.module_base_exception_relative_date
+msgid ""
+"Relative date condition (e.g. more than 10 days ago) on domain exception "
+"rules"
+msgstr ""
+"Condición de fecha relativa (por ejemplo, hace más de 10 días) en las reglas "
+"de excepción por dominio"
+
+#. module: base_exception_relative_date
+#. odoo-python
+#: code:addons/base_exception_relative_date/models/exception_rule.py:0
+msgid "The amount of the relative date can't be negative."
+msgstr "La cantidad de la fecha relativa no puede ser negativa."
+
+#. module: base_exception_relative_date
+#. odoo-python
+#: code:addons/base_exception_relative_date/models/exception_rule.py:0
+msgid "The date field must belong to the model the rule applies to."
+msgstr "El campo de fecha tiene que ser del modelo en el que se aplica la regla."
+
+#. module: base_exception_relative_date
+#. odoo-python
+#: code:addons/base_exception_relative_date/models/exception_rule.py:0
+msgid "The relative date is too far from today."
+msgstr "La fecha relativa está demasiado lejos de hoy."
+
+#. module: base_exception_relative_date
+#: model:ir.model.fields,field_description:base_exception_relative_date.field_exception_rule__relative_date_preview
+msgid "Today it means"
+msgstr "Hoy equivale a"
+
+#. module: base_exception_relative_date
+#: model:ir.model.fields,field_description:base_exception_relative_date.field_exception_rule__relative_date_unit
+msgid "Unit"
+msgstr "Unidad"
+
+#. module: base_exception_relative_date
+#: model:ir.model.fields.selection,name:base_exception_relative_date.selection__exception_rule__relative_date_unit__d
+msgid "days"
+msgstr "días"
+
+#. module: base_exception_relative_date
+#: model:ir.model.fields.selection,name:base_exception_relative_date.selection__exception_rule__relative_date_condition__recent
+msgid "in the last ..."
+msgstr "en los últimos"
+
+#. module: base_exception_relative_date
+#: model:ir.model.fields.selection,name:base_exception_relative_date.selection__exception_rule__relative_date_condition__upcoming
+msgid "in the next ..."
+msgstr "en los próximos"
+
+#. module: base_exception_relative_date
+#: model:ir.model.fields.selection,name:base_exception_relative_date.selection__exception_rule__relative_date_unit__m
+msgid "months"
+msgstr "meses"
+
+#. module: base_exception_relative_date
+#: model:ir.model.fields.selection,name:base_exception_relative_date.selection__exception_rule__relative_date_condition__older
+msgid "more than ... ago"
+msgstr "hace más de"
+
+#. module: base_exception_relative_date
+#: model:ir.model.fields.selection,name:base_exception_relative_date.selection__exception_rule__relative_date_condition__later
+msgid "more than ... from now"
+msgstr "dentro de más de"
+
+#. module: base_exception_relative_date
+#: model:ir.model.fields.selection,name:base_exception_relative_date.selection__exception_rule__relative_date_unit__w
+msgid "weeks"
+msgstr "semanas"
+
+#. module: base_exception_relative_date
+#: model:ir.model.fields.selection,name:base_exception_relative_date.selection__exception_rule__relative_date_unit__y
+msgid "years"
+msgstr "años"
