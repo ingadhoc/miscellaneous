@@ -10,6 +10,8 @@ const DATE_TYPES = ["date", "datetime"];
 const SMART_UNITS = { day: "d", week: "w", month: "m", year: "y" };
 const UNITS = Object.fromEntries(Object.entries(SMART_UNITS).map(([unit, smart]) => [smart, unit]));
 const DEFAULT_AMOUNT = [10, "day"];
+// About 1000 years: further away, the server can't build the date
+const MAX_AMOUNT = { day: 365000, week: 52000, month: 12000, year: 1000 };
 
 /**
  * The four relative conditions, stored as domains Odoo already knows:
@@ -77,7 +79,7 @@ export function getRelativeCondition(node) {
  * @returns {{operator: string, value: any}}
  */
 export function makeRelativeCondition(kind, [amount, unit], fieldType) {
-    amount = Math.max(0, Math.trunc(Number(amount) || 0));
+    amount = Math.min(Math.max(0, Math.trunc(Number(amount) || 0)), MAX_AMOUNT[unit] ?? 0);
     switch (kind) {
         case "older":
             return { operator: "<", value: smartDate("-", [amount, unit]) };

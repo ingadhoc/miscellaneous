@@ -113,6 +113,13 @@ test("choosing a relative condition writes a relative domain", async () => {
 
     await selectOperator("later");
     expect(result.domain).toBe(`[("datetime", ">=", "today +5w +1d")]`);
+
+    // Further than about 1000 years the server can't build the date
+    await selectValue("year");
+    await editValue(5000);
+    expect(result.domain).toBe(`[("datetime", ">=", "today +1000y +1d")]`);
+    await editValue(-3);
+    expect(result.domain).toBe(`[("datetime", ">=", "today +3y +1d")]`);
 });
 
 test("in the last and in the next use Odoo's relative range", async () => {
