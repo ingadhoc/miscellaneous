@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0+e\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 18:55+0000\n"
-"PO-Revision-Date: 2026-12-23 18:55+0000\n"
+"POT-Creation-Date: 2026-12-23 22:05+0000\n"
+"PO-Revision-Date: 2026-12-23 22:05+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -170,6 +170,12 @@ msgstr ""
 #. module: base_exception_relative_date
 #: model:ir.model.fields,field_description:base_exception_relative_date.field_exception_rule__id
 msgid "ID"
+msgstr ""
+
+#. module: base_exception_relative_date
+#. odoo-python
+#: code:addons/base_exception_relative_date/models/exception_rule.py:0
+msgid "Invalid amount"
 msgstr ""
 
 #. module: base_exception_relative_date
