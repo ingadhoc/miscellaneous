@@ -21,10 +21,10 @@ debug mode and without writing the domain by hand.
 #. The rule gets a "Relative date" row: a date field of the rule's model, a
    condition, an amount and a unit (days, weeks, months or years). The row
    reads as one phrase, e.g. "Order Date · more than ... ago · 10 · days".
-#. The conditions are: more than ... ago, since ... ago, until ... from now
+#. The conditions are: more than ... ago, in the last ..., in the next ...
    and more than ... from now, the same ones the domain editor offers with
-   ``web_domain_relative_date``. As in Odoo's relative range, "since ... ago"
-   ends yesterday and "until ... from now" starts tomorrow.
+   ``web_domain_relative_date``. As in Odoo's relative range, "in the last ..."
+   ends yesterday and "in the next ..." starts tomorrow.
 #. The module is installed automatically with ``base_exception``.
 #. A preview shows the dates the condition covers today, e.g. "Order Date up
    to 12/10/2026".

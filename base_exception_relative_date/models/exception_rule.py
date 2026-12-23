@@ -17,8 +17,8 @@ class ExceptionRule(models.Model):
     relative_date_condition = fields.Selection(
         [
             ("older", "more than ... ago"),
-            ("recent", "since ... ago"),
-            ("upcoming", "until ... from now"),
+            ("recent", "in the last ..."),
+            ("upcoming", "in the next ..."),
             ("later", "more than ... from now"),
         ],
         string="Condition",
