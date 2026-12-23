@@ -59,12 +59,26 @@ class TestRelativeDate(TransactionCase):
         rule.update({"relative_date_condition": "later", "relative_date_unit": "w", "relative_date_qty": 1})
         self.assertEqual(rule.relative_date_preview, f"{label} from {fmt(date(2026, 12, 29))} on")
 
-    def test_negative_amount_is_rejected(self):
-        with self.assertRaises(ValidationError):
-            self._rule(relative_date_qty=-1)._check_relative_date_qty()
+    def test_invalid_amounts_are_rejected_and_warned(self):
+        for qty, unit in ((-5, "d"), (5000, "y"), (2147483647, "d")):
+            rule = self._date_rule(relative_date_condition="older", relative_date_qty=qty, relative_date_unit=unit)
+            self.assertEqual(rule._get_domain(), [], qty)
+            self.assertFalse(rule.relative_date_preview, qty)
+            self.assertIn("warning", rule._onchange_relative_date(), qty)
+            with self.assertRaises(ValidationError):
+                rule._check_relative_date()
+        rule = self._date_rule(relative_date_condition="older", relative_date_qty=1000, relative_date_unit="y")
+        self.assertTrue(rule._get_domain())
+        self.assertFalse(rule._onchange_relative_date())
 
-    def test_negative_amount_warns_while_editing(self):
-        rule = self._date_rule(relative_date_condition="older", relative_date_qty=-5, relative_date_unit="d")
+    def test_date_field_must_belong_to_the_rule_model(self):
+        models = [m for m in dict(self.env["exception.rule"]._fields["model"].selection) if m != self.date_field.model]
+        if not models:
+            self.skipTest("No model offers exception rules")
+        rule = self._date_rule(relative_date_condition="older", relative_date_qty=10, relative_date_unit="d")
+        rule.model = models[0]
         self.assertEqual(rule._get_domain(), [])
-        self.assertFalse(rule.relative_date_preview)
-        self.assertIn("warning", rule._onchange_relative_date_qty())
+        with self.assertRaises(ValidationError):
+            rule._check_relative_date()
+        rule._onchange_model_relative_date()
+        self.assertFalse(rule.relative_date_field_id)

@@ -35,20 +35,43 @@ class ExceptionRule(models.Model):
         compute="_compute_relative_date_preview",
     )
 
-    @api.constrains("relative_date_qty")
-    def _check_relative_date_qty(self):
-        if any(rule.relative_date_qty < 0 for rule in self):
-            raise ValidationError(self.env._("The amount of the relative date can't be negative."))
-
-    @api.onchange("relative_date_qty")
-    def _onchange_relative_date_qty(self):
+    def _get_relative_date_error(self):
+        """Return why the relative date can't be used, or False."""
+        self.ensure_one()
         if self.relative_date_qty < 0:
-            return {
-                "warning": {
-                    "title": self.env._("Invalid amount"),
-                    "message": self.env._("The amount of the relative date can't be negative."),
-                }
-            }
+            return self.env._("The amount of the relative date can't be negative.")
+        if self.model and self.relative_date_field_id and self.relative_date_field_id.model != self.model:
+            return self.env._("The date field must belong to the model the rule applies to.")
+        if self.relative_date_field_id and self.relative_date_condition and self.relative_date_unit:
+            try:
+                for bound in self._get_relative_date_bounds():
+                    if bound:
+                        date_utils.parse_date(f"{bound} -1d", self.env)
+            except (ValueError, OverflowError):
+                return self.env._("The relative date is too far from today.")
+        return False
+
+    @api.constrains(
+        "model",
+        "relative_date_field_id",
+        "relative_date_condition",
+        "relative_date_qty",
+        "relative_date_unit",
+    )
+    def _check_relative_date(self):
+        for rule in self:
+            if error := rule._get_relative_date_error():
+                raise ValidationError(error)
+
+    @api.onchange("relative_date_qty", "relative_date_unit", "relative_date_condition")
+    def _onchange_relative_date(self):
+        if error := self._get_relative_date_error():
+            return {"warning": {"title": self.env._("Invalid relative date"), "message": error}}
+
+    @api.onchange("model")
+    def _onchange_model_relative_date(self):
+        if self.relative_date_field_id and self.relative_date_field_id.model != self.model:
+            self.relative_date_field_id = False
 
     def _get_relative_date_bounds(self):
         """Return (start, end) as smart dates, end excluded; False means no bound.
@@ -73,8 +96,8 @@ class ExceptionRule(models.Model):
         self.ensure_one()
         if not (self.relative_date_field_id and self.relative_date_condition and self.relative_date_unit):
             return []
-        if self.relative_date_qty < 0:
-            # Rejected on save; until then, no smart date can be built from it
+        if self._get_relative_date_error():
+            # Rejected on save; until then, no valid condition can be built from it
             return []
         name = self.relative_date_field_id.name
         start, end = self._get_relative_date_bounds()
