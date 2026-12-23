@@ -40,6 +40,16 @@ class ExceptionRule(models.Model):
         if any(rule.relative_date_qty < 0 for rule in self):
             raise ValidationError(self.env._("The amount of the relative date can't be negative."))
 
+    @api.onchange("relative_date_qty")
+    def _onchange_relative_date_qty(self):
+        if self.relative_date_qty < 0:
+            return {
+                "warning": {
+                    "title": self.env._("Invalid amount"),
+                    "message": self.env._("The amount of the relative date can't be negative."),
+                }
+            }
+
     def _get_relative_date_bounds(self):
         """Return (start, end) as smart dates, end excluded; False means no bound.
 
@@ -62,6 +72,9 @@ class ExceptionRule(models.Model):
     def _get_relative_date_domain(self):
         self.ensure_one()
         if not (self.relative_date_field_id and self.relative_date_condition and self.relative_date_unit):
+            return []
+        if self.relative_date_qty < 0:
+            # Rejected on save; until then, no smart date can be built from it
             return []
         name = self.relative_date_field_id.name
         start, end = self._get_relative_date_bounds()
