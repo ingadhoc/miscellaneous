@@ -62,3 +62,9 @@ class TestRelativeDate(TransactionCase):
     def test_negative_amount_is_rejected(self):
         with self.assertRaises(ValidationError):
             self._rule(relative_date_qty=-1)._check_relative_date_qty()
+
+    def test_negative_amount_warns_while_editing(self):
+        rule = self._date_rule(relative_date_condition="older", relative_date_qty=-5, relative_date_unit="d")
+        self.assertEqual(rule._get_domain(), [])
+        self.assertFalse(rule.relative_date_preview)
+        self.assertIn("warning", rule._onchange_relative_date_qty())
