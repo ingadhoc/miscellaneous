@@ -21,12 +21,12 @@ export const RELATIVE_CONDITIONS = {
         phrase: (amount) => _t("more than %(amount)s ago", { amount }),
     },
     recent: {
-        label: () => _t("since ... ago"),
-        phrase: (amount) => _t("since %(amount)s ago", { amount }),
+        label: () => _t("in the last ..."),
+        phrase: (amount) => _t("in the last %(amount)s", { amount }),
     },
     upcoming: {
-        label: () => _t("until ... from now"),
-        phrase: (amount) => _t("until %(amount)s from now", { amount }),
+        label: () => _t("in the next ..."),
+        phrase: (amount) => _t("in the next %(amount)s", { amount }),
     },
     later: {
         label: () => _t("more than ... from now"),

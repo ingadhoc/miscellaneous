@@ -19,12 +19,12 @@ custom filters, exception rules, automations, server actions and any other
 place that uses the domain editor.
 
 #. Date and datetime fields get four more operators: more than ... ago,
-   since ... ago, until ... from now and more than ... from now. The
+   in the last ..., in the next ... and more than ... from now. The
    condition reads as one phrase, e.g. "Order Date · more than ... ago · 10 ·
    days".
 #. The domains are the ones Odoo already knows: "more than ... ago" is
    ``< today -10d``, "more than ... from now" is ``>= today +10d +1d``, and
-   "since ... ago" / "until ... from now" are Odoo's relative range.
+   "in the last ..." / "in the next ..." are Odoo's relative range.
 #. Read mode and search facets show the condition as a phrase, e.g. "Order
    Date more than 10 days ago".
 

@@ -87,8 +87,8 @@ test("relative conditions round trip with the domains Odoo knows", async () => {
 test("date fields offer the relative conditions as operators", async () => {
     await makeDomainSelector({ domain: `[("date", "=", False)]` });
     expect(getOperatorOptions()).toInclude("more than ... ago");
-    expect(getOperatorOptions()).toInclude("since ... ago");
-    expect(getOperatorOptions()).toInclude("until ... from now");
+    expect(getOperatorOptions()).toInclude("in the last ...");
+    expect(getOperatorOptions()).toInclude("in the next ...");
     expect(getOperatorOptions()).toInclude("more than ... from now");
 });
 
@@ -115,17 +115,17 @@ test("choosing a relative condition writes a relative domain", async () => {
     expect(result.domain).toBe(`[("datetime", ">=", "today +5w +1d")]`);
 });
 
-test("since and until use Odoo's relative range", async () => {
+test("in the last and in the next use Odoo's relative range", async () => {
     const result = await makeDomainSelector({ domain: `[("date", "=", False)]` });
 
     await selectOperator("recent");
     expect(result.domain).toBe(`["&", ("date", ">=", "today -10d"), ("date", "<", "today")]`);
-    expect(getCurrentOperator()).toBe("since ... ago");
+    expect(getCurrentOperator()).toBe("in the last ...");
     expect(getCurrentAmount()).toBe("10 days");
 
     await selectOperator("upcoming");
     expect(result.domain).toBe(`["&", ("date", ">", "today"), ("date", "<=", "today +10d")]`);
-    expect(getCurrentOperator()).toBe("until ... from now");
+    expect(getCurrentOperator()).toBe("in the next ...");
 });
 
 test("an existing relative domain is read as a relative condition", async () => {
@@ -153,6 +153,6 @@ test("search descriptions show the relative condition as a phrase", async () => 
     );
     const recent = condition("date", "in range", ["date", "relativeRange", -1, "week"]);
     const description = await treeProcessor.getDomainTreeDescription("partner", recent);
-    expect(description).toInclude("since 1 week ago");
-    expect(description).not.toInclude("last");
+    expect(description).toInclude("in the last 1 week");
+    expect(description).not.toInclude("is in");
 });
