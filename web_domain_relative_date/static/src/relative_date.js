@@ -189,6 +189,10 @@ patch(TreeEditor.prototype, {
 
     _updateLeafOperator(node, operator, negate) {
         if (!(operator in RELATIVE_CONDITIONS)) {
+            if (getRelativeCondition(node)) {
+                // Odoo keeps a value its operator supports, which would read as relative again
+                node.value = null;
+            }
             return super._updateLeafOperator(node, operator, negate);
         }
         const fieldDef = this.getFieldDef(node.path);

@@ -128,6 +128,20 @@ test("in the last and in the next use Odoo's relative range", async () => {
     expect(getCurrentOperator()).toBe("in the next ...");
 });
 
+test("a native operator sharing the relative one leaves the relative condition", async () => {
+    const result = await makeDomainSelector({ domain: `[("date", "=", False)]` });
+
+    await selectOperator("upcoming");
+    await selectOperator("in range");
+    expect(getCurrentOperator()).toBe("is in");
+    expect(result.domain).not.toInclude("today +10d");
+
+    await selectOperator("older");
+    await selectOperator("<");
+    expect(getCurrentOperator()).toBe("before");
+    expect(result.domain).not.toInclude("today");
+});
+
 test("an existing relative domain is read as a relative condition", async () => {
     await makeDomainSelector({ domain: `[("date", "<", "today -3w")]` });
     expect(getCurrentOperator()).toBe("more than ... ago");
