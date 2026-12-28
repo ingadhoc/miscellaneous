@@ -1,9 +1,11 @@
 import { Component, useProps } from "@odoo/owl";
+import { DomainSelector } from "@web/core/domain_selector/domain_selector";
 import { _t } from "@web/core/l10n/translation";
-import { cloneTree, condition, Expression } from "@web/core/tree_editor/condition_tree";
+import { cloneTree, condition, Expression, isTree } from "@web/core/tree_editor/condition_tree";
 import { TreeEditor } from "@web/core/tree_editor/tree_editor";
 import { treeProcessorService } from "@web/core/tree_editor/tree_processor";
 import { getValueEditorInfo } from "@web/core/tree_editor/tree_editor_value_editors";
+import { getResModel } from "@web/core/tree_editor/utils";
 import { patch } from "@web/core/utils/patch";
 
 const DATE_TYPES = ["date", "datetime"];
@@ -81,7 +83,9 @@ export function getRelativeCondition(node) {
  * @returns {{operator: string, value: any}}
  */
 export function makeRelativeCondition(kind, [amount, unit], fieldType) {
-    amount = Math.min(Math.max(0, Math.trunc(Number(amount) || 0)), MAX_AMOUNT[unit] ?? 0);
+    // Odoo reads an empty relative range as "today", which is another condition
+    const min = ["recent", "upcoming"].includes(kind) ? 1 : 0;
+    amount = Math.min(Math.max(min, Math.trunc(Number(amount) || 0)), MAX_AMOUNT[unit]);
     switch (kind) {
         case "older":
             return { operator: "<", value: smartDate("-", [amount, unit]) };
@@ -144,7 +148,10 @@ export class RelativeAmount extends Component {
     }
 }
 
-patch(TreeEditor.prototype, {
+// Only for domains: expressions (e.g. Studio's modifiers) can't resolve smart dates
+export class RelativeDateTreeEditor extends TreeEditor {
+    static components = { ...TreeEditor.components, TreeEditor: RelativeDateTreeEditor };
+
     getOperatorEditorInfo(node) {
         const info = super.getOperatorEditorInfo(node);
         if (!isDateField(this.getFieldDef(node.path))) {
@@ -168,7 +175,7 @@ patch(TreeEditor.prototype, {
             stringify: (value) =>
                 relative ? RELATIVE_CONDITIONS[relative.kind].label() : info.stringify(value),
         };
-    },
+    }
 
     getValueEditorInfo(node) {
         const fieldDef = this.getFieldDef(node.path);
@@ -190,7 +197,7 @@ patch(TreeEditor.prototype, {
             defaultValue: () => node.value,
             stringify: () => describeAmount(relative.amount),
         };
-    },
+    }
 
     _updateLeafOperator(node, operator, negate) {
         if (!(operator in RELATIVE_CONDITIONS)) {
@@ -203,7 +210,11 @@ patch(TreeEditor.prototype, {
         const fieldDef = this.getFieldDef(node.path);
         const amount = getRelativeCondition(node)?.amount || DEFAULT_AMOUNT;
         Object.assign(node, makeRelativeCondition(operator, amount, fieldDef.type), { negate: false });
-    },
+    }
+}
+
+patch(DomainSelector, {
+    components: { ...DomainSelector.components, TreeEditor: RelativeDateTreeEditor },
 });
 
 // Descriptions print Expression operators and values as they are, and a Name node survives cloning
@@ -211,33 +222,36 @@ function label(text) {
     return new Expression({ type: 5, value: String(text) });
 }
 
-function labelRelativeDates(tree, getFieldDef) {
-    const visit = (node) => {
-        if (node.type === "connector") {
-            // cloneTree keeps the original children, still used to build the domain
-            node.children = node.children.map(cloneTree);
-            node.children.forEach(visit);
-            return;
-        }
-        const relative =
-            node.type === "condition" &&
-            isDateField(getFieldDef(node.path)) &&
-            getRelativeCondition(node);
-        if (relative) {
-            const phrase = RELATIVE_CONDITIONS[relative.kind].phrase(describeAmount(relative.amount));
-            Object.assign(node, condition(node.path, label(phrase), label(""), false, node.isProperty));
-        }
-    };
-    const result = cloneTree(tree);
-    visit(result);
-    return result;
+function labelCondition(node, getFieldDef) {
+    const relative =
+        node.type === "condition" &&
+        isDateField(getFieldDef(node.path)) &&
+        getRelativeCondition(node);
+    if (!relative) {
+        return node;
+    }
+    const phrase = RELATIVE_CONDITIONS[relative.kind].phrase(describeAmount(relative.amount));
+    return condition(node.path, label(phrase), label(""), false, node.isProperty);
 }
 
 patch(treeProcessorService, {
     start() {
         const service = super.start(...arguments);
-        const labelTree = async (resModel, tree) =>
-            labelRelativeDates(tree, await service.makeGetFieldDef(resModel, tree));
+        // Always on a copy: the original tree is still used to build the domain
+        async function labelTree(resModel, tree) {
+            const getFieldDef = await service.makeGetFieldDef(resModel, tree);
+            const visit = async (node) => {
+                if (node.type === "connector") {
+                    return { ...cloneTree(node), children: await Promise.all(node.children.map(visit)) };
+                }
+                if (node.type === "condition" && isTree(node.value)) {
+                    const subModel = getResModel(getFieldDef(node.path));
+                    return { ...cloneTree(node), value: await labelTree(subModel, node.value) };
+                }
+                return labelCondition(node, getFieldDef);
+            };
+            return visit(tree);
+        }
         return {
             ...service,
             async getDomainTreeDescription(resModel, tree, ...args) {
@@ -250,10 +264,10 @@ patch(treeProcessorService, {
                 const getFieldDef = await service.makeGetFieldDef(resModel, tree);
                 const getDescription = await service.makeGetConditionDescription(
                     resModel,
-                    labelRelativeDates(tree, getFieldDef),
+                    await labelTree(resModel, tree),
                     ...args
                 );
-                return (node) => getDescription(labelRelativeDates(node, getFieldDef));
+                return (node) => getDescription(labelCondition(node, getFieldDef));
             },
         };
     },

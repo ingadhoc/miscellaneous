@@ -23,6 +23,7 @@ import {
     mountWithCleanup,
 } from "@web/../tests/web_test_helpers";
 import { DomainSelector } from "@web/core/domain_selector/domain_selector";
+import { ExpressionEditor } from "@web/core/expression_editor/expression_editor";
 import { condition, connector } from "@web/core/tree_editor/condition_tree";
 import { domainFromTree } from "@web/core/tree_editor/domain_from_tree";
 import { render } from "@web/owl2/utils";
@@ -137,6 +138,10 @@ test("in the last and in the next use Odoo's relative range", async () => {
     expect(getCurrentOperator()).toBe("in the next ...");
     expect(".o_relative_date_note").toHaveText("(excluding today)");
 
+    await editValue(0);
+    expect(result.domain).toBe(`["&", ("date", ">", "today"), ("date", "<=", "today +1d")]`);
+    expect(getCurrentOperator()).toBe("in the next ...");
+
     await selectOperator("later");
     expect(".o_relative_date_note").toHaveCount(0);
 });
@@ -210,4 +215,28 @@ test("describing several conditions keeps the original domain", async () => {
             expect(domainFromTree(tree)).toBe(domain);
         }
     }
+});
+
+test("a relative condition on a related record is described as a phrase", async () => {
+    await makeTestApp();
+    const treeProcessor = getService("tree_processor");
+    const domain = `[("product_id", "any", ["&", ("name", "ilike", "a"), ("create_date", "<", "today -10d")])]`;
+    const tree = await treeProcessor.treeFromDomain("partner", domain);
+    const description = await treeProcessor.getDomainTreeDescription("partner", tree);
+    expect(description).toInclude("more than 10 days ago");
+    expect(description).not.toInclude("Invalid");
+    expect(domainFromTree(tree)).toInclude("today -10d");
+});
+
+test("the expression editor does not offer the relative conditions", async () => {
+    await mountWithCleanup(ExpressionEditor, {
+        props: {
+            resModel: "partner",
+            fields: { date: { name: "date", string: "Date", type: "date", searchable: true } },
+            expression: "date == False",
+            update: () => {},
+        },
+    });
+    expect(getOperatorOptions()).toInclude("is set");
+    expect(getOperatorOptions()).not.toInclude("more than ... ago");
 });
