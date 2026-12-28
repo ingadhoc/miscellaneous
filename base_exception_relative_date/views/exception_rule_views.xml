@@ -12,8 +12,12 @@
                     <field name="relative_date_condition" invisible="not relative_date_field_id" required="relative_date_field_id" style="width: 10rem;" />
                     <field name="relative_date_qty" invisible="not relative_date_field_id" style="width: 4rem;" />
                     <field name="relative_date_unit" invisible="not relative_date_field_id" required="relative_date_field_id" style="width: 7rem;" />
+                    <div class="text-muted" invisible="not relative_date_field_id or relative_date_qty == 0 or relative_date_condition not in ('recent', 'upcoming')">(excluding today)</div>
                 </div>
                 <field name="relative_date_preview" invisible="not relative_date_field_id" />
+                <div class="alert alert-warning" role="alert" colspan="2" invisible="exception_type != 'by_domain' or relative_date_field_id or (domain and domain != '[]')">
+                    No condition: this rule applies to all records.
+                </div>
             </field>
         </field>
     </record>

@@ -24,7 +24,11 @@ debug mode and without writing the domain by hand.
 #. The conditions are: more than ... ago, in the last ..., in the next ...
    and more than ... from now, the same ones the domain editor offers with
    ``web_domain_relative_date``. As in Odoo's relative range, "in the last ..."
-   ends yesterday and "in the next ..." starts tomorrow.
+   ends yesterday and "in the next ..." starts tomorrow. To include today,
+   leave this row empty and use the rule's domain: match "any" of the rules and
+   add "Order Date · is in · Today".
+#. A rule by domain without any condition applies to all records, so the form
+   warns about it.
 #. The module is installed automatically with ``base_exception``.
 #. A preview shows the dates the condition covers today, e.g. "Order Date up
    to 12/10/2026".
