@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 18:55+0000\n"
+"POT-Creation-Date: 2026-12-28 13:43+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "Language: es\n"
@@ -14,6 +14,12 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: \n"
 "Plural-Forms: \n"
+
+#. module: web_domain_relative_date
+#. odoo-javascript
+#: code:addons/web_domain_relative_date/static/src/relative_date.js:0
+msgid "(excluding today)"
+msgstr "(sin hoy)"
 
 #. module: web_domain_relative_date
 #: model:ir.module.module,description:base.module_web_domain_relative_date
@@ -48,7 +54,11 @@ msgid ""
 "#. The domains are the ones Odoo already knows: \"more than ... ago\" is\n"
 "   ``< today -10d``, \"more than ... from now\" is ``>= today +10d +1d``, "
 "and\n"
-"   \"in the last ...\" / \"in the next ...\" are Odoo's relative range.\n"
+"   \"in the last ...\" / \"in the next ...\" are Odoo's relative range, "
+"which\n"
+"   leaves today out. To include it, match \"any\" of the rules and add "
+"\"Order\n"
+"   Date · is in · Today\".\n"
 "#. Read mode and search facets show the condition as a phrase, e.g. \"Order\n"
 "   Date more than 10 days ago\".\n"
 "\n"
@@ -139,8 +149,8 @@ msgstr "días"
 #. module: web_domain_relative_date
 #. odoo-javascript
 #: code:addons/web_domain_relative_date/static/src/relative_date.js:0
-msgid "in the last %(amount)s"
-msgstr "en los últimos %(amount)s"
+msgid "in the last %(amount)s (excluding today)"
+msgstr "en los últimos %(amount)s (sin hoy)"
 
 #. module: web_domain_relative_date
 #. odoo-javascript
@@ -151,8 +161,8 @@ msgstr "en los últimos"
 #. module: web_domain_relative_date
 #. odoo-javascript
 #: code:addons/web_domain_relative_date/static/src/relative_date.js:0
-msgid "in the next %(amount)s"
-msgstr "en los próximos %(amount)s"
+msgid "in the next %(amount)s (excluding today)"
+msgstr "en los próximos %(amount)s (sin hoy)"
 
 #. module: web_domain_relative_date
 #. odoo-javascript
