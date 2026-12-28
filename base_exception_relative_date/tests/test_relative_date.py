@@ -41,6 +41,8 @@ class TestRelativeDate(TransactionCase):
         rule.relative_date_condition = False
         self.assertEqual(rule._get_domain(), [("id", ">", 0)])
         self.assertFalse(rule.relative_date_preview)
+        with self.assertRaises(ValidationError):
+            rule._check_relative_date()
 
     @freeze_time("2026-12-21 12:00:00")
     def test_preview_shows_the_dates_of_today(self):

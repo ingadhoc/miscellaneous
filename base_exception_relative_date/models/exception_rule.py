@@ -62,6 +62,8 @@ class ExceptionRule(models.Model):
         for rule in self:
             if error := rule._get_relative_date_error():
                 raise ValidationError(error)
+            if rule.relative_date_field_id and not (rule.relative_date_condition and rule.relative_date_unit):
+                raise ValidationError(self.env._("The relative date needs a condition and a unit."))
 
     @api.onchange("relative_date_qty", "relative_date_unit", "relative_date_condition")
     def _onchange_relative_date(self):
