@@ -24,11 +24,13 @@ export const RELATIVE_CONDITIONS = {
     },
     recent: {
         label: () => _t("in the last ..."),
-        phrase: (amount) => _t("in the last %(amount)s", { amount }),
+        phrase: (amount) => _t("in the last %(amount)s (excluding today)", { amount }),
+        note: () => _t("(excluding today)"),
     },
     upcoming: {
         label: () => _t("in the next ..."),
-        phrase: (amount) => _t("in the next %(amount)s", { amount }),
+        phrase: (amount) => _t("in the next %(amount)s (excluding today)", { amount }),
+        note: () => _t("(excluding today)"),
     },
     later: {
         label: () => _t("more than ... from now"),
@@ -114,7 +116,7 @@ function unitOptions() {
 
 export class RelativeAmount extends Component {
     static template = "web_domain_relative_date.RelativeAmount";
-    props = useProps(["value", "update", "relativeInfo"]);
+    props = useProps(["value", "update", "relativeInfo", "note"]);
 
     get rangeInfo() {
         const info = this.props.relativeInfo;
@@ -182,6 +184,7 @@ patch(TreeEditor.prototype, {
                 update: (amount) =>
                     update(makeRelativeCondition(relative.kind, amount, fieldDef.type).value),
                 relativeInfo,
+                note: RELATIVE_CONDITIONS[relative.kind].note?.() || "",
             }),
             isSupported: () => true,
             defaultValue: () => node.value,
@@ -211,6 +214,8 @@ function label(text) {
 function labelRelativeDates(tree, getFieldDef) {
     const visit = (node) => {
         if (node.type === "connector") {
+            // cloneTree keeps the original children, still used to build the domain
+            node.children = node.children.map(cloneTree);
             node.children.forEach(visit);
             return;
         }

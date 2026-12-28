@@ -23,7 +23,8 @@ import {
     mountWithCleanup,
 } from "@web/../tests/web_test_helpers";
 import { DomainSelector } from "@web/core/domain_selector/domain_selector";
-import { condition } from "@web/core/tree_editor/condition_tree";
+import { condition, connector } from "@web/core/tree_editor/condition_tree";
+import { domainFromTree } from "@web/core/tree_editor/domain_from_tree";
 import { render } from "@web/owl2/utils";
 import {
     getRelativeCondition,
@@ -129,10 +130,15 @@ test("in the last and in the next use Odoo's relative range", async () => {
     expect(result.domain).toBe(`["&", ("date", ">=", "today -10d"), ("date", "<", "today")]`);
     expect(getCurrentOperator()).toBe("in the last ...");
     expect(getCurrentAmount()).toBe("10 days");
+    expect(".o_relative_date_note").toHaveText("(excluding today)");
 
     await selectOperator("upcoming");
     expect(result.domain).toBe(`["&", ("date", ">", "today"), ("date", "<=", "today +10d")]`);
     expect(getCurrentOperator()).toBe("in the next ...");
+    expect(".o_relative_date_note").toHaveText("(excluding today)");
+
+    await selectOperator("later");
+    expect(".o_relative_date_note").toHaveCount(0);
 });
 
 test("a native operator sharing the relative one leaves the relative condition", async () => {
@@ -174,6 +180,34 @@ test("search descriptions show the relative condition as a phrase", async () => 
     );
     const recent = condition("date", "in range", ["date", "relativeRange", -1, "week"]);
     const description = await treeProcessor.getDomainTreeDescription("partner", recent);
-    expect(description).toInclude("in the last 1 week");
+    expect(description).toInclude("in the last 1 week (excluding today)");
     expect(description).not.toInclude("is in");
+});
+
+test("describing several conditions keeps the original domain", async () => {
+    await makeTestApp();
+    const treeProcessor = getService("tree_processor");
+    const today = ["date", "today", false, false];
+    const relatives = [
+        condition("date", "<", "today -10d"),
+        condition("date", ">=", "today +10d +1d"),
+        condition("date", "in range", ["date", "relativeRange", -10, "day"]),
+        condition("date", "in range", ["date", "relativeRange", 10, "day"]),
+    ];
+    for (const relative of relatives) {
+        for (const value of ["|", "&"]) {
+            const nested = connector("&", [relative, condition("foo", "=", "abc")]);
+            const tree = connector(value, [
+                relative,
+                condition("date", "in range", today),
+                connector(value === "|" ? "&" : "|", nested.children),
+            ]);
+            const domain = domainFromTree(tree);
+            await treeProcessor.getDomainTreeDescription("partner", tree);
+            await treeProcessor.getDomainTreeTooltip("partner", tree);
+            const describe = await treeProcessor.makeGetConditionDescription("partner", tree);
+            describe(tree.children[0]);
+            expect(domainFromTree(tree)).toBe(domain);
+        }
+    }
 });

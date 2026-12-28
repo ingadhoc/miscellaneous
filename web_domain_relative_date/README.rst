@@ -24,7 +24,9 @@ place that uses the domain editor.
    days".
 #. The domains are the ones Odoo already knows: "more than ... ago" is
    ``< today -10d``, "more than ... from now" is ``>= today +10d +1d``, and
-   "in the last ..." / "in the next ..." are Odoo's relative range.
+   "in the last ..." / "in the next ..." are Odoo's relative range, which
+   leaves today out. To include it, match "any" of the rules and add "Order
+   Date · is in · Today".
 #. Read mode and search facets show the condition as a phrase, e.g. "Order
    Date more than 10 days ago".
 
