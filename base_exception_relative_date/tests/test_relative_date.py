@@ -1,8 +1,10 @@
 from datetime import date
+from functools import partial
 
 from freezegun import freeze_time
 from odoo.exceptions import ValidationError
 from odoo.tests import TransactionCase, tagged
+from odoo.tools import format_date
 
 
 @tagged("post_install", "-at_install")
@@ -48,7 +50,7 @@ class TestRelativeDate(TransactionCase):
     def test_preview_shows_the_dates_of_today(self):
         rule = self._date_rule(relative_date_condition="older", relative_date_qty=10, relative_date_unit="d")
         label = self.date_field.field_description
-        fmt = lambda d: d.strftime(self.env["res.lang"]._get_data(code=self.env.user.lang).date_format)  # noqa: E731
+        fmt = partial(format_date, self.env)
         self.assertEqual(rule.relative_date_preview, f"{label} up to {fmt(date(2026, 12, 10))}")
         rule.relative_date_condition = "recent"
         self.assertEqual(
