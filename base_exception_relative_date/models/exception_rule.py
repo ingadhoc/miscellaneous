@@ -38,20 +38,24 @@ class ExceptionRule(models.Model):
     def _get_relative_date_error(self):
         """Return why the relative date can't be used, or False."""
         self.ensure_one()
+        if self.exception_type != "by_domain" or not self.relative_date_field_id:
+            return False
         if self.relative_date_qty < 0:
             return self.env._("The amount of the relative date can't be negative.")
-        if self.model and self.relative_date_field_id and self.relative_date_field_id.model != self.model:
+        if self.model and self.relative_date_field_id.model != self.model:
             return self.env._("The date field must belong to the model the rule applies to.")
-        if self.relative_date_field_id and self.relative_date_condition and self.relative_date_unit:
-            try:
-                for bound in self._get_relative_date_bounds():
-                    if bound:
-                        date_utils.parse_date(f"{bound} -1d", self.env)
-            except (ValueError, OverflowError):
-                return self.env._("The relative date is too far from today.")
+        if not (self.relative_date_condition and self.relative_date_unit):
+            return self.env._("The relative date needs a condition and a unit.")
+        try:
+            for bound in self._get_relative_date_bounds():
+                if bound:
+                    date_utils.parse_date(f"{bound} -1d", self.env)
+        except (ValueError, OverflowError):
+            return self.env._("The relative date is too far from today.")
         return False
 
     @api.constrains(
+        "exception_type",
         "model",
         "relative_date_field_id",
         "relative_date_condition",
@@ -62,13 +66,17 @@ class ExceptionRule(models.Model):
         for rule in self:
             if error := rule._get_relative_date_error():
                 raise ValidationError(error)
-            if rule.relative_date_field_id and not (rule.relative_date_condition and rule.relative_date_unit):
-                raise ValidationError(self.env._("The relative date needs a condition and a unit."))
 
-    @api.onchange("relative_date_qty", "relative_date_unit", "relative_date_condition")
+    @api.onchange("relative_date_field_id", "relative_date_qty", "relative_date_unit", "relative_date_condition")
     def _onchange_relative_date(self):
         if error := self._get_relative_date_error():
             return {"warning": {"title": self.env._("Invalid relative date"), "message": error}}
+
+    @api.onchange("exception_type")
+    def _onchange_exception_type_domain(self):
+        # The default only covers new rules, and the domain is required
+        if self.exception_type == "by_domain" and not self.domain:
+            self.domain = "[]"
 
     @api.onchange("model")
     def _onchange_model_relative_date(self):
@@ -96,10 +104,8 @@ class ExceptionRule(models.Model):
 
     def _get_relative_date_domain(self):
         self.ensure_one()
-        if not (self.relative_date_field_id and self.relative_date_condition and self.relative_date_unit):
-            return []
-        if self._get_relative_date_error():
-            # Rejected on save; until then, no valid condition can be built from it
+        # An error is rejected on save; until then, no valid condition can be built from it
+        if not self.relative_date_field_id or self._get_relative_date_error():
             return []
         name = self.relative_date_field_id.name
         start, end = self._get_relative_date_bounds()
@@ -110,6 +116,8 @@ class ExceptionRule(models.Model):
         return list(super()._get_domain()) + self._get_relative_date_domain()
 
     @api.depends(
+        "exception_type",
+        "model",
         "relative_date_field_id",
         "relative_date_condition",
         "relative_date_qty",

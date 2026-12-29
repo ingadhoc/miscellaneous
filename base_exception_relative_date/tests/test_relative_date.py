@@ -86,3 +86,22 @@ class TestRelativeDate(TransactionCase):
             rule._check_relative_date()
         rule._onchange_model_relative_date()
         self.assertFalse(rule.relative_date_field_id)
+
+    def test_changing_to_by_domain_fills_the_domain(self):
+        rule = self._rule(domain=False, exception_type="by_py_code")
+        rule._onchange_exception_type_domain()
+        self.assertFalse(rule.domain)
+        rule.exception_type = "by_domain"
+        rule._onchange_exception_type_domain()
+        self.assertEqual(rule._get_domain(), [])
+
+    def test_hidden_amount_is_not_validated(self):
+        rule = self._date_rule(relative_date_condition="older", relative_date_qty=-5, relative_date_unit="d")
+        rule.exception_type = "by_py_code"
+        rule._check_relative_date()
+        rule.exception_type = "by_domain"
+        with self.assertRaises(ValidationError):
+            rule._check_relative_date()
+        rule.relative_date_field_id = False
+        rule._check_relative_date()
+        self.assertFalse(rule._onchange_relative_date())
