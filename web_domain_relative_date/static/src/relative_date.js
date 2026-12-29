@@ -1,11 +1,10 @@
 import { Component, useProps } from "@odoo/owl";
 import { DomainSelector } from "@web/core/domain_selector/domain_selector";
 import { _t } from "@web/core/l10n/translation";
-import { cloneTree, condition, Expression, isTree } from "@web/core/tree_editor/condition_tree";
+import { condition, Expression, operate } from "@web/core/tree_editor/condition_tree";
 import { TreeEditor } from "@web/core/tree_editor/tree_editor";
 import { treeProcessorService } from "@web/core/tree_editor/tree_processor";
 import { getValueEditorInfo } from "@web/core/tree_editor/tree_editor_value_editors";
-import { getResModel } from "@web/core/tree_editor/utils";
 import { patch } from "@web/core/utils/patch";
 
 const DATE_TYPES = ["date", "datetime"];
@@ -45,7 +44,8 @@ function isDateField(fieldDef) {
 }
 
 function smartDate(sign, [amount, unit]) {
-    return amount ? `today ${sign}${amount}${SMART_UNITS[unit]}` : "today";
+    // An empty amount keeps its unit, so it is not lost while typing another one
+    return amount || unit !== "day" ? `today ${sign}${amount}${SMART_UNITS[unit]}` : "today";
 }
 
 /**
@@ -222,52 +222,31 @@ function label(text) {
     return new Expression({ type: 5, value: String(text) });
 }
 
-function labelCondition(node, getFieldDef) {
-    const relative =
-        node.type === "condition" &&
-        isDateField(getFieldDef(node.path)) &&
-        getRelativeCondition(node);
-    if (!relative) {
-        return node;
+function labelCondition(node) {
+    const relative = getRelativeCondition(node);
+    if (relative) {
+        const phrase = RELATIVE_CONDITIONS[relative.kind].phrase(describeAmount(relative.amount));
+        return condition(node.path, label(phrase), label(""), false, node.isProperty);
     }
-    const phrase = RELATIVE_CONDITIONS[relative.kind].phrase(describeAmount(relative.amount));
-    return condition(node.path, label(phrase), label(""), false, node.isProperty);
+}
+
+// On a copy: the original tree is still used to build the domain
+function labelTree(tree) {
+    return operate(labelCondition, tree);
 }
 
 patch(treeProcessorService, {
     start() {
         const service = super.start(...arguments);
-        // Always on a copy: the original tree is still used to build the domain
-        async function labelTree(resModel, tree) {
-            const getFieldDef = await service.makeGetFieldDef(resModel, tree);
-            const visit = async (node) => {
-                if (node.type === "connector") {
-                    return { ...cloneTree(node), children: await Promise.all(node.children.map(visit)) };
-                }
-                if (node.type === "condition" && isTree(node.value)) {
-                    const subModel = getResModel(getFieldDef(node.path));
-                    return { ...cloneTree(node), value: await labelTree(subModel, node.value) };
-                }
-                return labelCondition(node, getFieldDef);
-            };
-            return visit(tree);
-        }
         return {
             ...service,
-            async getDomainTreeDescription(resModel, tree, ...args) {
-                return service.getDomainTreeDescription(resModel, await labelTree(resModel, tree), ...args);
-            },
-            async getDomainTreeTooltip(resModel, tree) {
-                return service.getDomainTreeTooltip(resModel, await labelTree(resModel, tree));
-            },
-            async makeGetConditionDescription(resModel, tree, ...args) {
-                const getFieldDef = await service.makeGetFieldDef(resModel, tree);
-                const getDescription = await service.makeGetConditionDescription(
-                    resModel,
-                    await labelTree(resModel, tree),
-                    ...args
-                );
-                return (node) => getDescription(labelCondition(node, getFieldDef));
+            getDomainTreeDescription: (resModel, tree, ...args) =>
+                service.getDomainTreeDescription(resModel, labelTree(tree), ...args),
+            getDomainTreeTooltip: (resModel, tree) =>
+                service.getDomainTreeTooltip(resModel, labelTree(tree)),
+            async makeGetConditionDescription(...args) {
+                const getDescription = await service.makeGetConditionDescription(...args);
+                return (node) => getDescription(labelCondition(node) || node);
             },
         };
     },

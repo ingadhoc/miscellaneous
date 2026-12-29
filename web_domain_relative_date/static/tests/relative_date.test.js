@@ -113,6 +113,11 @@ test("choosing a relative condition writes a relative domain", async () => {
     await selectValue("week");
     expect(result.domain).toBe(`[("datetime", "<", "today -5w")]`);
 
+    await editValue(0);
+    expect(result.domain).toBe(`[("datetime", "<", "today -0w")]`);
+    expect(getCurrentAmount()).toBe("0 weeks");
+    await editValue(5);
+
     await selectOperator("later");
     expect(result.domain).toBe(`[("datetime", ">=", "today +5w +1d")]`);
 
