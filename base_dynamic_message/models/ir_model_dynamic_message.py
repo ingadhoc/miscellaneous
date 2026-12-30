@@ -2,6 +2,7 @@ import ast
 import textwrap
 
 from odoo import api, fields, models
+from odoo.exceptions import UserError
 
 
 class IrModelDynamicMessage(models.Model):
@@ -16,8 +17,9 @@ class IrModelDynamicMessage(models.Model):
     code = fields.Text(compute="_compute_code")
     depends = fields.Char(compute="_compute_depends", store=True, readonly=False, required=True)
     field_id = fields.Many2one("ir.model.fields", readonly=True, copy=False)
+    # Required only in the form view: a required m2o would block the removal of the view on an upgrade
     view_to_inherit_id = fields.Many2one(
-        "ir.ui.view", compute="_compute_view_to_inherit", readonly=False, store=True, required=True
+        "ir.ui.view", compute="_compute_view_to_inherit", readonly=False, store=True, ondelete="set null"
     )
     view_id = fields.Many2one("ir.ui.view", readonly=True, copy=False)
     alert_type = fields.Selection(
@@ -65,6 +67,10 @@ for rec in self:
 
     def confirm(self):
         for rec in self:
+            if not rec.view_to_inherit_id:
+                raise UserError(
+                    rec.env._("Set the view to inherit of the dynamic message %s before confirming it.", rec.name)
+                )
             field_name = "x_dynamic_message_%i" % rec.id
             field_vals = {
                 "name": field_name,
@@ -86,6 +92,7 @@ for rec in self:
                 "inherit_id": rec.view_to_inherit_id.id,
                 "model": rec.model_id.model,
                 "priority": 999,
+                "active": True,
                 "arch_db": """
 <sheet position="before">
     <div class="alert alert-%s mb-0" role="alert" invisible="not %s">

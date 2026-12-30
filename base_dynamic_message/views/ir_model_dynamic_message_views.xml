@@ -30,7 +30,7 @@
                         </group>
                         <group>
                             <field name="alert_type"/>
-                            <field name="view_to_inherit_id" domain="[('arch_db', 'like', '&lt;sheet&gt;'), ('type', '=', 'form'), ('model', '=', model_name), ('mode', '=', 'primary')]"/>
+                            <field name="view_to_inherit_id" required="1" domain="[('arch_db', 'like', '&lt;sheet&gt;'), ('type', '=', 'form'), ('model', '=', model_name), ('mode', '=', 'primary')]"/>
                             <field name="view_id" groups="base.group_no_one" readonly="True"/>
                             <field name="field_id" groups="base.group_no_one" readonly="True"/>
                             <field name="depends"/>
