@@ -213,6 +213,13 @@ msgid "Por ej:"
 msgstr ""
 
 #. module: base_dynamic_message
+#. odoo-python
+#: code:addons/base_dynamic_message/models/ir_model_dynamic_message.py:0
+msgid ""
+"Set the view to inherit of the dynamic message %s before confirming it."
+msgstr ""
+
+#. module: base_dynamic_message
 #: model:ir.model.fields,field_description:base_dynamic_message.field_ir_model_dynamic_message__view_id
 msgid "View"
 msgstr ""
