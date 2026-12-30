@@ -2,6 +2,7 @@
 # For copyright and license notices, see __manifest__.py file in module root
 # directory
 ##############################################################################
+from odoo.exceptions import UserError
 from odoo.tests import Form, TransactionCase, tagged
 
 
@@ -76,3 +77,47 @@ class TestDynamicMessage(TransactionCase):
             self.assertEqual(
                 self.env["ir.model.fields"].search_count([("model", "=", "res.partner"), ("name", "=", field_name)]), 1
             )
+
+    def test_inherited_view_removed(self):
+        """Dado un mensaje confirmado, cuando se borra la vista que hereda, como
+        hace Odoo al limpiar las vistas viejas de un módulo, entonces el borrado
+        no falla, el mensaje queda sin vista y no se puede confirmar hasta elegir otra.
+        """
+        view, other_view = self.env["ir.ui.view"].create(
+            [
+                {
+                    "name": name,
+                    "model": "res.partner",
+                    "type": "form",
+                    "arch": "<form><sheet><field name='name'/></sheet></form>",
+                }
+                for name in ("Removed on upgrade", "Kept on upgrade")
+            ]
+        )
+        dm = self.env["ir.model.dynamic_message"].create(
+            {
+                "name": "Test",
+                "model_id": self.env["ir.model"]._get_id("res.partner"),
+                "view_to_inherit_id": view.id,
+                "depends": "name",
+                "line_ids": [(0, 0, {"domain": '[("name", "!=", False)]', "message": "<p>Has name</p>"})],
+            }
+        )
+        dm.confirm()
+        self.assertEqual(dm.view_id.inherit_id, view)
+
+        dm.view_id.active = False
+        dm.confirm()
+        self.assertTrue(dm.view_id.active, "Confirming again shows a message whose view was disabled")
+
+        view.with_context(force_delete=True).unlink()
+
+        self.assertTrue(dm.exists())
+        self.assertFalse(dm.view_to_inherit_id)
+        self.assertFalse(dm.view_id)
+        with self.assertRaises(UserError):
+            dm.confirm()
+
+        dm.view_to_inherit_id = other_view
+        dm.confirm()
+        self.assertEqual(dm.view_id.inherit_id, other_view)
